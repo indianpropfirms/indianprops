@@ -1,0 +1,623 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Building2,
+  CheckCircle2,
+  ExternalLink,
+  FileText,
+  Scale,
+  ShieldAlert,
+  Tag,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { getFirmBySlug } from "@/lib/firms-queries";
+import {
+  displayOrNotDisclosed,
+  formatAccountSize,
+  formatBoolRule,
+  formatDateValue,
+  formatINR,
+  formatPercent,
+} from "@/lib/format";
+
+type Params = Promise<{ slug: string }>;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Params;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  return {
+    title: `${slug} — Rules, Fees & Details | IndianProps`,
+    description:
+      "Explore trading firm programmes, fees, rules, and sourced legal details on IndianProps.",
+  };
+}
+
+export default function FirmProfilePage({ params }: { params: Params }) {
+  return (
+    <Suspense
+      fallback={
+        <div className="bg-slate-50 py-14 text-center text-sm text-slate-500">
+          Loading firm profile...
+        </div>
+      }
+    >
+      <FirmProfileContent params={params} />
+    </Suspense>
+  );
+}
+
+async function FirmProfileContent({ params }: { params: Params }) {
+  await connection();
+  const { slug } = await params;
+  const data = await getFirmBySlug(slug);
+  if (!data) {
+    notFound();
+  }
+
+  const { company, programmes, contacts, sources, metrics, verifications, coupons } =
+    data;
+
+  return (
+    <div className="bg-slate-50 py-8 sm:py-12">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <Link
+          href="/firms"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Back to Trading Firms Directory
+        </Link>
+
+        {/* Company Header */}
+        <Card className="mt-5 border-slate-200 bg-white p-6 shadow-xs sm:p-8">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+            <div className="flex items-start gap-4">
+              <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-navy text-lg font-bold text-white">
+                {company.brand_name.slice(0, 2).toUpperCase()}
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
+                    {company.name}
+                  </h1>
+                  <Badge
+                    variant="outline"
+                    className="border-sky-200 bg-sky-50 text-sky-800"
+                  >
+                    {company.verification_status === "Verified" ? (
+                      <CheckCircle2 className="mr-1 size-3.5" aria-hidden="true" />
+                    ) : (
+                      <ShieldAlert className="mr-1 size-3.5" aria-hidden="true" />
+                    )}
+                    {company.verification_status}
+                  </Badge>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Badge variant="secondary" className="bg-slate-100 text-slate-700">
+                    {company.business_model}
+                  </Badge>
+                  <Badge variant="outline" className="border-slate-200 text-slate-700">
+                    Environment: {company.trading_environment}
+                  </Badge>
+                  <Badge variant="outline" className="border-slate-200 text-slate-700">
+                    Status: {company.company_status}
+                  </Badge>
+                </div>
+                {company.company_description && (
+                  <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
+                    {company.company_description}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex shrink-0 flex-col items-start gap-2 lg:items-end">
+              {company.official_website && (
+                <a
+                  href={company.official_website}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-lg bg-brand-green px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#166534]"
+                >
+                  Visit Official Website
+                  <ExternalLink className="size-4" aria-hidden="true" />
+                </a>
+              )}
+              <span className="text-xs text-slate-500">
+                Last verified:{" "}
+                {formatDateValue(company.last_verified_at ?? company.updated_at)}
+              </span>
+            </div>
+          </div>
+
+          {company.has_conflict && company.conflict_notes && (
+            <div className="mt-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+              <AlertTriangle
+                className="mt-0.5 size-5 shrink-0 text-amber-600"
+                aria-hidden="true"
+              />
+              <div>
+                <p className="font-semibold">Discrepancy / Manual Review Notice</p>
+                <p className="mt-1 text-amber-900">{company.conflict_notes}</p>
+              </div>
+            </div>
+          )}
+        </Card>
+
+        {/* Legal & Business Details */}
+        <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <Card className="border-slate-200 bg-white p-6 lg:col-span-2">
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+              <Building2 className="size-5 text-brand-green" aria-hidden="true" />
+              Legal & Business Details
+            </h2>
+            <dl className="mt-4 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-xs text-slate-500">Legal Entity Name</dt>
+                <dd className="mt-0.5 font-medium text-slate-900">
+                  {displayOrNotDisclosed(company.legal_entity_name)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">CIN (Corporate ID)</dt>
+                <dd className="mt-0.5 font-mono text-slate-900">
+                  {displayOrNotDisclosed(company.cin)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">GSTIN</dt>
+                <dd className="mt-0.5 font-mono text-slate-900">
+                  {displayOrNotDisclosed(company.gstin)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">Location</dt>
+                <dd className="mt-0.5 font-medium text-slate-900">
+                  {[company.city, company.state, company.country]
+                    .filter(Boolean)
+                    .join(", ") || "Not disclosed"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">Claimed Founded Year</dt>
+                <dd className="mt-0.5 font-medium text-slate-900">
+                  {displayOrNotDisclosed(company.founded_year)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">Legal Incorporation Date</dt>
+                <dd className="mt-0.5 font-medium text-slate-900">
+                  {formatDateValue(company.incorporation_date)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">
+                  Independently Documented Operating Since
+                </dt>
+                <dd className="mt-0.5 font-medium text-slate-900">
+                  {formatDateValue(company.operating_since)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">Registered Address</dt>
+                <dd className="mt-0.5 font-medium text-slate-900">
+                  {displayOrNotDisclosed(company.registered_address)}
+                </dd>
+              </div>
+            </dl>
+            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+              <strong className="flex items-center gap-1.5 text-slate-900">
+                <Scale className="size-3.5 text-slate-600" aria-hidden="true" />
+                Regulatory Status:
+              </strong>
+              <p className="mt-1">
+                {displayOrNotDisclosed(company.regulatory_status)} Presence of a
+                CIN or GSTIN does not imply SEBI registration or approval.
+              </p>
+            </div>
+          </Card>
+
+          {/* Active Coupons & Contacts */}
+          <div className="space-y-6">
+            <Card className="border-slate-200 bg-white p-6">
+              <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+                <Tag className="size-5 text-brand-green" aria-hidden="true" />
+                Active Coupons
+              </h2>
+              {coupons.length === 0 ? (
+                <p className="mt-3 text-sm text-slate-500">
+                  No verified active coupons currently listed.
+                </p>
+              ) : (
+                <div className="mt-3 space-y-3">
+                  {coupons.map((cp) => (
+                    <div
+                      key={cp.id}
+                      className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <code className="rounded bg-white px-2 py-0.5 font-mono text-sm font-bold text-emerald-900">
+                          {cp.coupon_code}
+                        </code>
+                        <span className="text-xs font-semibold text-brand-green">
+                          {cp.discount_type === "percent" && cp.discount_value
+                            ? `${cp.discount_value}% OFF`
+                            : cp.discount_type === "flat" && cp.discount_value
+                              ? `${formatINR(cp.discount_value)} OFF`
+                              : "Offer"}
+                        </span>
+                      </div>
+                      {cp.description && (
+                        <p className="mt-2 text-xs text-slate-700">{cp.description}</p>
+                      )}
+                      {cp.terms && (
+                        <p className="mt-1 text-[11px] text-slate-500">{cp.terms}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            <Card className="border-slate-200 bg-white p-6">
+              <h2 className="text-lg font-semibold text-slate-900">
+                Published Contacts
+              </h2>
+              {contacts.length === 0 ? (
+                <p className="mt-3 text-sm text-slate-500">Not disclosed</p>
+              ) : (
+                <ul className="mt-3 space-y-2 text-xs">
+                  {contacts.map((ct) => (
+                    <li key={ct.id} className="flex flex-col">
+                      <span className="font-medium text-slate-500">
+                        {ct.label ?? ct.contact_type}
+                      </span>
+                      <span className="break-all text-slate-900">
+                        {ct.contact_value}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </div>
+        </div>
+
+        {/* Programmes & Side-by-Side Pricing Table */}
+        <section className="mt-8">
+          <h2 className="text-2xl font-bold text-slate-900">
+            Programmes, Pricing & Rules
+          </h2>
+          <div className="mt-4 space-y-6">
+            {programmes.map((prog) => (
+              <Card key={prog.id} className="border-slate-200 bg-white p-6">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-xl font-semibold text-slate-900">
+                        {prog.programme_name}
+                      </h3>
+                      <Badge className="bg-navy text-white">
+                        {prog.programme_type}
+                      </Badge>
+                    </div>
+                    {prog.description && (
+                      <p className="mt-2 max-w-3xl text-sm text-slate-600">
+                        {prog.description}
+                      </p>
+                    )}
+                    {prog.instruments.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {prog.instruments.map((inst) => (
+                          <Badge
+                            key={inst.code}
+                            variant="outline"
+                            className="border-slate-200 text-xs text-slate-700"
+                          >
+                            {inst.name}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="text-xs text-slate-500 sm:text-right">
+                    <div>
+                      Profit / Stipend Share:{" "}
+                      <strong className="text-slate-900">
+                        {prog.profit_share_min !== null &&
+                        prog.profit_share_max !== null
+                          ? prog.profit_share_min === prog.profit_share_max
+                            ? `${prog.profit_share_max}%`
+                            : `${prog.profit_share_min}%–${prog.profit_share_max}%`
+                          : "Not disclosed"}
+                      </strong>
+                    </div>
+                    <div className="mt-1">
+                      Payout:{" "}
+                      <strong className="text-slate-900">
+                        {displayOrNotDisclosed(prog.payout_frequency)}
+                      </strong>
+                    </div>
+                    <div className="mt-1">
+                      Method:{" "}
+                      <strong className="text-slate-900">
+                        {displayOrNotDisclosed(prog.payout_method)}
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Account Offers Pricing Table */}
+                <div className="mt-6">
+                  <h4 className="text-sm font-semibold text-slate-800">
+                    Account Sizes & Fees
+                  </h4>
+                  {prog.offers.length === 0 ? (
+                    <p className="mt-2 text-xs text-slate-500">
+                      Tier-by-tier fees not disclosed in static public pricing.
+                    </p>
+                  ) : (
+                    <div className="mt-2 overflow-x-auto rounded-xl border border-slate-200">
+                      <table className="w-full min-w-[520px] text-left text-xs">
+                        <thead className="bg-slate-50 text-slate-600">
+                          <tr>
+                            <th className="px-4 py-2.5 font-semibold">Account Size</th>
+                            <th className="px-4 py-2.5 font-semibold">Fee</th>
+                            <th className="px-4 py-2.5 font-semibold">Discounted Fee</th>
+                            <th className="px-4 py-2.5 font-semibold">GST Included</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {prog.offers.map((offer) => (
+                            <tr key={offer.id} className="hover:bg-slate-50/70">
+                              <td className="px-4 py-2.5 font-semibold text-slate-900">
+                                {formatAccountSize(offer.account_size)}
+                              </td>
+                              <td className="px-4 py-2.5 text-slate-800">
+                                {formatINR(offer.fee_amount)}
+                              </td>
+                              <td className="px-4 py-2.5 font-medium text-brand-green">
+                                {offer.discounted_fee !== null
+                                  ? formatINR(offer.discounted_fee)
+                                  : "—"}
+                              </td>
+                              <td className="px-4 py-2.5 text-slate-600">
+                                {offer.fee_includes_gst === true
+                                  ? "Yes (18% GST incl.)"
+                                  : offer.fee_includes_gst === false
+                                    ? "No"
+                                    : "Not disclosed"}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                {/* Challenge Phases */}
+                {prog.phases.length > 0 && (
+                  <div className="mt-6">
+                    <h4 className="text-sm font-semibold text-slate-800">
+                      Challenge Phases
+                    </h4>
+                    <div className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-2">
+                      {prog.phases.map((ph) => (
+                        <div
+                          key={ph.id}
+                          className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 text-xs"
+                        >
+                          <div className="font-semibold text-slate-900">
+                            {ph.phase_name}
+                          </div>
+                          <dl className="mt-2 grid grid-cols-2 gap-2">
+                            <div>
+                              <dt className="text-slate-500">Profit Target</dt>
+                              <dd className="font-medium text-slate-900">
+                                {ph.profit_target !== null
+                                  ? ph.profit_target_type === "points"
+                                    ? `${ph.profit_target} pts`
+                                    : `${ph.profit_target}%`
+                                  : ph.profit_target_type === "none"
+                                    ? "None"
+                                    : "Not disclosed"}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="text-slate-500">Daily Drawdown</dt>
+                              <dd className="font-medium text-slate-900">
+                                {formatPercent(ph.max_daily_drawdown)}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="text-slate-500">Max Drawdown</dt>
+                              <dd className="font-medium text-slate-900">
+                                {formatPercent(ph.max_total_drawdown)}{" "}
+                                {ph.drawdown_type ? `(${ph.drawdown_type})` : ""}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="text-slate-500">Min Trading Days</dt>
+                              <dd className="font-medium text-slate-900">
+                                {displayOrNotDisclosed(ph.min_trading_days)}
+                              </dd>
+                            </div>
+                          </dl>
+                          {ph.consistency_rule && (
+                            <p className="mt-2 text-slate-600">
+                              Consistency: {ph.consistency_rule}
+                            </p>
+                          )}
+                          {ph.notes && (
+                            <p className="mt-1 text-slate-500">{ph.notes}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Trading Rules */}
+                {prog.rules && (
+                  <div className="mt-6">
+                    <h4 className="text-sm font-semibold text-slate-800">
+                      Trading Rules & Payout Conditions
+                    </h4>
+                    <dl className="mt-2 grid grid-cols-2 gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4 text-xs sm:grid-cols-4">
+                      <div>
+                        <dt className="text-slate-500">News Trading</dt>
+                        <dd className="font-medium text-slate-900">
+                          {formatBoolRule(prog.rules.news_trading_allowed)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">Overnight Holding</dt>
+                        <dd className="font-medium text-slate-900">
+                          {formatBoolRule(prog.rules.overnight_trading_allowed)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">Weekend Holding</dt>
+                        <dd className="font-medium text-slate-900">
+                          {formatBoolRule(prog.rules.weekend_trading_allowed)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">Copy / Algo Trading</dt>
+                        <dd className="font-medium text-slate-900">
+                          {formatBoolRule(prog.rules.copy_trading_allowed)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">Drawdown Method</dt>
+                        <dd className="font-medium text-slate-900">
+                          {displayOrNotDisclosed(prog.rules.drawdown_method)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">Payout Cycle (Days)</dt>
+                        <dd className="font-medium text-slate-900">
+                          {displayOrNotDisclosed(prog.rules.payout_cycle_days)}
+                        </dd>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <dt className="text-slate-500">Refund Policy</dt>
+                        <dd className="font-medium text-slate-900">
+                          {displayOrNotDisclosed(prog.rules.refund_policy)}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+                )}
+              </Card>
+            ))}
+          </div>
+        </section>
+
+        {/* Company Metrics & Sources */}
+        <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <Card className="border-slate-200 bg-white p-6">
+            <h2 className="text-lg font-semibold text-slate-900">
+              Reported Metrics
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Attribution is always shown; company-reported figures are not
+              independently audited unless stated.
+            </p>
+            {metrics.length === 0 ? (
+              <p className="mt-4 text-sm text-slate-500">
+                No public metrics recorded for this provider.
+              </p>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {metrics.map((m) => (
+                  <div
+                    key={m.id}
+                    className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs"
+                  >
+                    <div>
+                      <div className="font-semibold text-slate-900">
+                        {m.metric_value} {m.metric_unit ?? ""}
+                      </div>
+                      <div className="text-slate-500 capitalize">
+                        {m.metric_name.replace(/_/g, " ")}
+                      </div>
+                    </div>
+                    <Badge variant="outline" className="border-slate-200 text-[11px]">
+                      {m.attribution}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card className="border-slate-200 bg-white p-6">
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+              <FileText className="size-5 text-brand-green" aria-hidden="true" />
+              Official Sources & Verification Log
+            </h2>
+            <ul className="mt-4 space-y-3 text-xs">
+              {sources.map((s) => (
+                <li
+                  key={s.id}
+                  className="rounded-xl border border-slate-100 bg-slate-50 p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-800">
+                      {s.source_type}
+                    </span>
+                    <span className="text-slate-500">
+                      Checked {formatDateValue(s.extracted_at)}
+                    </span>
+                  </div>
+                  {s.source_title && (
+                    <p className="mt-1 text-slate-700">{s.source_title}</p>
+                  )}
+                  <a
+                    href={s.source_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1 inline-flex items-center gap-1 break-all text-brand-green hover:underline"
+                  >
+                    {s.source_url}
+                    <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
+                  </a>
+                </li>
+              ))}
+              {verifications.map((v) => (
+                <li
+                  key={v.id}
+                  className="rounded-xl border border-slate-200 bg-white p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-800">
+                      {v.verification_type}
+                    </span>
+                    <Badge variant="outline" className="text-[11px]">
+                      {v.status}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-slate-600">{v.summary}</p>
+                  {v.discrepancy_details && (
+                    <p className="mt-1 text-amber-800">{v.discrepancy_details}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

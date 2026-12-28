@@ -16,7 +16,7 @@ export const siteConfig = {
 
 export const navigation = [
   { label: "Home", href: "/#top" },
-  { label: "Explore Firms", feature: "Explore Firms" },
+  { label: "Explore Firms", href: "/firms" },
   { label: "Compare", feature: "Compare Programmes" },
   { label: "Coupons & Deals", feature: "Coupons & Deals" },
   { label: "Reviews", feature: "Reviews" },

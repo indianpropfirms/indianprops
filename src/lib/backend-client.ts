@@ -14,7 +14,9 @@ export function getBackend() {
     if (!url || !publishableKey) {
       throw new Error("Amplify backend is not configured for this build.");
     }
-    client = createClient(url, publishableKey);
+    client = createClient(url, publishableKey, {
+      auth: { sessionStore: "cookie" },
+    });
   }
   return client;
 }

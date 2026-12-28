@@ -1,18 +1,22 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight, FileSearch2, Search } from "lucide-react";
-import { ComingSoonButton, useComingSoon } from "@/components/coming-soon-provider";
+import { ComingSoonButton } from "@/components/coming-soon-provider";
 import { hero, siteConfig } from "@/lib/content";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 
 export function Hero() {
-  const { open } = useComingSoon();
+  const router = useRouter();
+  const [searchQuery, setSearchQuery] = React.useState("");
 
   function handleSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    open("Firm & programme search");
+    const q = searchQuery.trim();
+    router.push(q ? `/firms?q=${encodeURIComponent(q)}` : "/firms");
   }
 
   return (
@@ -48,14 +52,13 @@ export function Hero() {
           </p>
 
           <div className="flex flex-wrap items-center gap-3">
-            <ComingSoonButton
-              feature="Explore Trading Firms"
-              size="lg"
-              className="h-11 bg-brand-green px-5 text-sm font-semibold text-white hover:bg-[#166534]"
+            <Link
+              href="/firms"
+              className="inline-flex h-11 items-center gap-2 rounded-lg bg-brand-green px-5 text-sm font-semibold text-white transition-colors hover:bg-[#166534] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-green"
             >
               {hero.primaryCta}
               <ArrowRight className="size-4" aria-hidden="true" />
-            </ComingSoonButton>
+            </Link>
             <ComingSoonButton
               feature="Compare Programmes"
               variant="outline"
@@ -79,6 +82,8 @@ export function Hero() {
                 <Input
                   id="hero-search"
                   type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={hero.searchPlaceholder}
                   className="h-10 border-0 bg-transparent pl-10 text-sm text-white placeholder:text-slate-400 focus-visible:border-transparent focus-visible:ring-0"
                 />

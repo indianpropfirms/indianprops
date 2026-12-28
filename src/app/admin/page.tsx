@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import Link from "next/link";
 import { Lock, ShieldAlert } from "lucide-react";
 import { AdminDashboard } from "@/components/admin/admin-dashboard";
@@ -27,6 +28,7 @@ export default function AdminPage() {
 }
 
 async function AdminPageContent() {
+  await connection();
   const session = await getAdminSession();
 
   if (!session.authorized) {

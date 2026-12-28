@@ -8,5 +8,19 @@
     "install": "npm ci",
     "build": "npx @aws-amplifygen3/adapter-nextjs",
     "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "appName": "IndianProps",
+      "emailAndPassword": {
+        "enabled": true
+      },
+      "socialProviders": {
+        "google": {
+          "clientId": "241759308094-a0hbf9tqreokau22ktd99trq0b8bopjl.apps.googleusercontent.com",
+          "clientSecret": "${env:GOOGLE_CLIENT_SECRET}"
+        }
+      }
+    }
   }
 }

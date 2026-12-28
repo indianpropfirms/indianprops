@@ -2,14 +2,21 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Menu, X } from "lucide-react";
+import { LogOut, Menu, X } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { Button } from "@/components/ui/button";
+import { SignInDialog } from "@/components/sign-in-dialog";
+import { useAuth } from "@/components/auth-provider";
 import { ComingSoonButton, ComingSoonLink } from "@/components/coming-soon-provider";
 import { navigation } from "@/lib/content";
 import { cn } from "cn";
 
 export function SiteHeader() {
   const [menuOpen, setMenuOpen] = React.useState(false);
+  const [signInOpen, setSignInOpen] = React.useState(false);
+  const { user, loading, signOut } = useAuth();
+
+  const accountLabel = user?.name || user?.email || "Account";
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-navy/95 backdrop-blur-md">
@@ -39,21 +46,46 @@ export function SiteHeader() {
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
-          <ComingSoonButton
-            feature="Sign In"
-            variant="ghost"
-            size="lg"
-            className="h-9 px-4 text-sm font-medium text-slate-200 hover:bg-white/10 hover:text-white"
-          >
-            Sign In
-          </ComingSoonButton>
-          <ComingSoonButton
-            feature="Join Free"
-            size="lg"
-            className="h-9 bg-brand-green px-4 text-sm font-semibold text-white hover:bg-[#166534]"
-          >
-            Join Free
-          </ComingSoonButton>
+          {user ? (
+            <>
+              <span
+                title={user.email ?? accountLabel}
+                className="max-w-40 truncate rounded-md border border-white/15 bg-white/5 px-3 py-2 text-sm font-medium text-slate-200"
+              >
+                {accountLabel}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="lg"
+                onClick={() => void signOut()}
+                className="h-9 px-3 text-sm font-medium text-slate-200 hover:bg-white/10 hover:text-white"
+              >
+                <LogOut className="size-4" aria-hidden="true" />
+                Sign Out
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="lg"
+                disabled={loading}
+                onClick={() => setSignInOpen(true)}
+                className="h-9 px-4 text-sm font-medium text-slate-200 hover:bg-white/10 hover:text-white"
+              >
+                Sign In
+              </Button>
+              <ComingSoonButton
+                feature="Join Free"
+                size="lg"
+                className="h-9 bg-brand-green px-4 text-sm font-semibold text-white hover:bg-[#166534]"
+              >
+                Join Free
+              </ComingSoonButton>
+            </>
+          )}
         </div>
 
         <button
@@ -106,26 +138,55 @@ export function SiteHeader() {
             )
           )}
           <div className="mt-3 flex gap-2 border-t border-white/10 pt-4">
-            <ComingSoonButton
-              feature="Sign In"
-              variant="outline"
-              size="lg"
-              onClick={() => setMenuOpen(false)}
-              className="h-10 flex-1 border-white/20 bg-transparent text-sm font-medium text-white hover:bg-white/10 hover:text-white"
-            >
-              Sign In
-            </ComingSoonButton>
-            <ComingSoonButton
-              feature="Join Free"
-              size="lg"
-              onClick={() => setMenuOpen(false)}
-              className="h-10 flex-1 bg-brand-green text-sm font-semibold text-white hover:bg-[#166534]"
-            >
-              Join Free
-            </ComingSoonButton>
+            {user ? (
+              <>
+                <span className="flex min-w-0 flex-1 items-center truncate rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm font-medium text-slate-200">
+                  {accountLabel}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    void signOut();
+                  }}
+                  className="h-10 border-white/20 bg-transparent px-4 text-sm font-medium text-white hover:bg-white/10 hover:text-white"
+                >
+                  <LogOut className="size-4" aria-hidden="true" />
+                  Sign Out
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  disabled={loading}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setSignInOpen(true);
+                  }}
+                  className="h-10 flex-1 border-white/20 bg-transparent text-sm font-medium text-white hover:bg-white/10 hover:text-white"
+                >
+                  Sign In
+                </Button>
+                <ComingSoonButton
+                  feature="Join Free"
+                  size="lg"
+                  onClick={() => setMenuOpen(false)}
+                  className="h-10 flex-1 bg-brand-green text-sm font-semibold text-white hover:bg-[#166534]"
+                >
+                  Join Free
+                </ComingSoonButton>
+              </>
+            )}
           </div>
         </nav>
       </div>
+
+      <SignInDialog open={signInOpen} onOpenChange={setSignInOpen} />
     </header>
   );
 }

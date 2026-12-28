@@ -15,6 +15,8 @@ export type AdminSessionResult =
       user: { id: string; email?: string | null; name?: string | null } | null;
     };
 
+const ALLOWED_ADMIN_EMAIL = "indianpropfirms@gmail.com";
+
 export async function getAdminSession(): Promise<AdminSessionResult> {
   const backendUrl = process.env.AMPLIFY_BACKEND_URL;
   const publishableKey = process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY;
@@ -37,7 +39,7 @@ export async function getAdminSession(): Promise<AdminSessionResult> {
   }
 
   const email = user.email?.trim().toLowerCase() ?? "";
-  if (!email) {
+  if (email !== ALLOWED_ADMIN_EMAIL) {
     return {
       authorized: false,
       reason: "forbidden",
@@ -45,25 +47,12 @@ export async function getAdminSession(): Promise<AdminSessionResult> {
     };
   }
 
-  const envAdmins = (process.env.ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-
-  if (envAdmins.includes(email)) {
-    return {
-      authorized: true,
-      user: { id: user.id, email, name: user.name },
-      role: "admin",
-    };
-  }
-
   const rows = await queryDb<{ role: string }>(
     `select role
      from public.admin_users
-     where active = true and (lower(email) = $1 or user_id = $2)
+     where active = true and lower(email) = $1
      limit 1`,
-    [email, user.id]
+    [email]
   );
 
   if (rows.length === 0) {

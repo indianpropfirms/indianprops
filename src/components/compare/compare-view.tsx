@@ -3,7 +3,6 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  AlertTriangle,
   ArrowUpDown,
   Search,
   SlidersHorizontal,
@@ -497,15 +496,6 @@ export function CompareView({ dataset }: { dataset: CompareDataset }) {
                               <p className="mt-0.5 truncate text-[10px] font-medium text-slate-500">
                                 {evaluationTypes.join(" · ")}
                               </p>
-                            )}
-                            {row.hasConflict && (
-                              <span
-                                title={row.conflictNotes ?? "Conflicting official information"}
-                                className="mt-1 inline-flex items-center text-amber-600"
-                                aria-label="Conflicting official information recorded"
-                              >
-                                <AlertTriangle className="size-3.5" aria-hidden="true" />
-                              </span>
                             )}
                           </div>
                         </div>

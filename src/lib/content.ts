@@ -17,7 +17,7 @@ export const siteConfig = {
 export const navigation = [
   { label: "Home", href: "/#top" },
   { label: "Explore Firms", href: "/firms" },
-  { label: "Compare", feature: "Compare Programmes" },
+  { label: "Compare", href: "/compare" },
   { label: "Coupons & Deals", feature: "Coupons & Deals" },
   { label: "Reviews", feature: "Reviews" },
   { label: "Complaints", feature: "Complaints" },
@@ -169,7 +169,7 @@ export const footerLinks = {
   platform: [
     { label: "About Us", href: "/#about" },
     { label: "Explore Firms", feature: "Explore Firms" },
-    { label: "Compare", feature: "Compare Programmes" },
+    { label: "Compare", href: "/compare" },
     { label: "Coupons & Deals", feature: "Coupons & Deals" },
     { label: "Reviews", feature: "Reviews" },
     { label: "Complaints", feature: "Complaints" },

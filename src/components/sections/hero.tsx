@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, FileSearch2, Search } from "lucide-react";
-import { ComingSoonButton } from "@/components/coming-soon-provider";
 import { hero, siteConfig } from "@/lib/content";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -59,14 +58,12 @@ export function Hero() {
               {hero.primaryCta}
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
-            <ComingSoonButton
-              feature="Compare Programmes"
-              variant="outline"
-              size="lg"
-              className="h-11 border-white/20 bg-white/5 px-5 text-sm font-semibold text-white hover:bg-white/10 hover:text-white"
+            <Link
+              href="/compare"
+              className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/20 bg-white/5 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-green"
             >
               {hero.secondaryCta}
-            </ComingSoonButton>
+            </Link>
           </div>
 
           <form onSubmit={handleSearch} role="search" className="max-w-xl">

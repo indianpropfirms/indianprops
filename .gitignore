@@ -44,3 +44,6 @@ next-env.d.ts
 /.amplify/
 /amplify.local.json
 /.secrets/
+# local-only schema snapshot (do not commit)
+/schema.current.sql
+/db-schema.current.sql

@@ -142,15 +142,6 @@ function formatCouponValue(
   return description?.trim() || "Offer";
 }
 
-function latestDate(values: Array<string | null | undefined>): string | null {
-  const valid = values
-    .filter((v): v is string => Boolean(v))
-    .map((v) => new Date(v).getTime())
-    .filter((t) => Number.isFinite(t));
-  if (valid.length === 0) return null;
-  return new Date(Math.max(...valid)).toISOString();
-}
-
 function uniqueStrings(urls: Array<string | null | undefined>): string[] {
   const seen = new Set<string>();
   for (const url of urls) {
@@ -312,22 +303,10 @@ export function resolveOffer(
     couponNote = "No confirmed active coupon";
   }
 
-  const relevantSources = dataset.sources.filter(
-    (s) =>
-      s.company_id === company.id &&
-      (s.programme_id === null || s.programme_id === programme.id)
-  );
-  const sourceUrls = uniqueStrings([
-    ...relevantSources.map((s) => s.source_url),
-    offer.source_url,
-    programme.source_url,
-    rules?.source_url,
-    company.official_website,
-  ]);
-
   return {
     programmeName: programme.programme_name,
     programmeType: programme.programme_type,
+    evaluationType: programme.evaluation_type,
     feeAmount: offer.fee_amount,
     feeIncludesGst: offer.fee_includes_gst,
     offerSourceUrl: offer.source_url,
@@ -343,14 +322,6 @@ export function resolveOffer(
     feeRefund,
     coupon,
     couponNote,
-    sourceUrls,
-    lastVerifiedAt: latestDate([
-      offer.last_verified_at,
-      programme.last_verified_at,
-      rules?.last_verified_at,
-      company.last_verified_at,
-      ...relevantSources.map((s) => s.extracted_at),
-    ]),
     sortFee: offer.fee_amount,
     sortProfitShare: maxShare ?? minShare ?? null,
     sortDailyDrawdown:
@@ -418,15 +389,6 @@ export function buildComparisonRows(
       }
     }
 
-    const matchedProgrammeIds = new Set(
-      programmes.map((p) => p.id)
-    );
-    const sourceRows = dataset.sources.filter(
-      (s) =>
-        s.company_id === company.id &&
-        (s.programme_id === null || matchedProgrammeIds.has(s.programme_id))
-    );
-
     return {
       companyId: company.id,
       slug: company.slug,
@@ -434,37 +396,9 @@ export function buildComparisonRows(
       brandName: company.brand_name,
       logoUrl: company.logo_url,
       officialWebsite: company.official_website,
-      verificationStatus: company.verification_status,
       hasConflict: company.has_conflict,
       conflictNotes: company.conflict_notes,
       matches,
-      sourceUrls: uniqueStrings([
-        ...sourceRows.map((s) => s.source_url),
-        ...matches.flatMap((m) => m.sourceUrls),
-        company.official_website,
-      ]),
-      sourceDetails: sourceRows.map((s) => ({
-        sourceType: s.source_type,
-        sourceUrl: s.source_url,
-        sourceTitle: s.source_title,
-        verificationStatus: s.verification_status,
-        extractedAt: s.extracted_at,
-      })),
-      verifications: dataset.verifications
-        .filter((v) => v.company_id === company.id)
-        .map((v) => ({
-          verificationType: v.verification_type,
-          status: v.status,
-          summary: v.summary,
-          discrepancyDetails: v.discrepancy_details,
-          evidenceUrl: v.evidence_url,
-          checkedAt: v.checked_at,
-        })),
-      lastVerifiedAt: latestDate([
-        company.last_verified_at,
-        ...matches.map((m) => m.lastVerifiedAt),
-        ...sourceRows.map((s) => s.extracted_at),
-      ]),
       sortFee: aggregateSort(matches, (m) => m.sortFee, "min"),
       sortProfitShare: aggregateSort(matches, (m) => m.sortProfitShare, "max"),
       sortDailyDrawdown: aggregateSort(matches, (m) => m.sortDailyDrawdown, "min"),

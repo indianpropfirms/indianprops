@@ -52,9 +52,18 @@ export function FirmCard({ firm }: { firm: FirmDirectoryItem }) {
       <div>
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-navy text-sm font-bold text-white">
-              {firm.brand_name.slice(0, 2).toUpperCase()}
-            </div>
+            {firm.logo_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={firm.logo_url}
+                alt={`${firm.name} logo`}
+                className="size-11 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white object-contain"
+              />
+            ) : (
+              <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-navy text-sm font-bold text-white">
+                {firm.brand_name.slice(0, 2).toUpperCase()}
+              </div>
+            )}
             <div>
               <h2 className="text-lg font-semibold text-slate-900">
                 <Link

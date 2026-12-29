@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -10,7 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { getFirmModelOffers } from "@/lib/compare-helpers";
-import { formatAccountSize, formatDateValue, formatINR } from "@/lib/format";
+import { formatAccountSize, formatINR } from "@/lib/format";
 import type { CompareDataset, ComparisonRow, ResolvedOffer } from "@/lib/compare-types";
 
 function FirmLogo({ name, logoUrl }: { name: string; logoUrl: string | null }) {
@@ -18,8 +17,8 @@ function FirmLogo({ name, logoUrl }: { name: string; logoUrl: string | null }) {
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={logoUrl}
-      alt=""
-      className="size-9 shrink-0 rounded-lg border border-slate-200 object-contain"
+      alt={`${name} logo`}
+      className="size-9 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white object-contain"
     />
   ) : (
     <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-navy text-xs font-bold text-white">
@@ -119,8 +118,13 @@ export function CompareSelectedDialog({
                       {row.name}
                     </Link>
                     <p className="mt-0.5 text-[11px] text-slate-500">
-                      {row.verificationStatus} · Verified{" "}
-                      {formatDateValue(row.lastVerifiedAt)}
+                      {Array.from(
+                        new Set(
+                          modelOffers
+                            .map((item) => item.resolved.evaluationType)
+                            .filter((t): t is string => t !== null)
+                        )
+                      ).join(" · ")}
                     </p>
                   </div>
                 </div>
@@ -167,18 +171,6 @@ export function CompareSelectedDialog({
                 ))}
 
                 <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3 text-[11px]">
-                  {row.sourceUrls.slice(0, 2).map((url) => (
-                    <a
-                      key={url}
-                      href={url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex max-w-full items-center gap-1 truncate text-brand-green hover:underline"
-                    >
-                      Official source
-                      <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
-                    </a>
-                  ))}
                   <Link
                     href={`/firms/${row.slug}`}
                     onClick={() => onOpenChange(false)}

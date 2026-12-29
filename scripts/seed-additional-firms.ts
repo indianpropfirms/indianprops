@@ -89,7 +89,7 @@ async function main() {
       company_description:
         "An Indian prop trading firm for NIFTY, BANKNIFTY and SENSEX traders. Simulated trading evaluations for retail traders in India who trade index options. Pass the published rules and you get a funded account, with your share of its profit paid in rupees.",
       official_website: COMPANY_SOURCE_URL.dhanfunded.website,
-      logo_url: null,
+      logo_url: "/logos/dhanfunded.png",
       country: "India",
       state: null,
       city: null,
@@ -328,7 +328,7 @@ async function main() {
       company_description:
         "The AI-first proprietary trading firm Indian traders can finally trust and stay disciplined with. FundedWealth runs structured evaluations on a single tech platform — built for Indian traders who care about process, not promises.",
       official_website: COMPANY_SOURCE_URL.fundedwealth.website,
-      logo_url: null,
+      logo_url: "/logos/fundedwealth.png",
       country: "India",
       state: null,
       city: null,
@@ -595,7 +595,7 @@ async function main() {
       company_description:
         "A prop desk built for Indian options traders. MyFundedDesk gives traders a fair way to show they can manage risk on NIFTY, BANK NIFTY and SENSEX options, without putting their own savings on the line.",
       official_website: COMPANY_SOURCE_URL.myfundeddesk.website,
-      logo_url: null,
+      logo_url: "/logos/myfundeddesk.svg",
       country: "India",
       state: null,
       city: null,

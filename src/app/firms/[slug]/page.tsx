@@ -81,9 +81,18 @@ async function FirmProfileContent({ params }: { params: Params }) {
         <Card className="mt-5 border-slate-200 bg-white p-6 shadow-xs sm:p-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
             <div className="flex items-start gap-4">
-              <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-navy text-lg font-bold text-white">
-                {company.brand_name.slice(0, 2).toUpperCase()}
-              </div>
+              {company.logo_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={company.logo_url}
+                  alt={`${company.name} logo`}
+                  className="size-14 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-white object-contain"
+                />
+              ) : (
+                <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-navy text-lg font-bold text-white">
+                  {company.brand_name.slice(0, 2).toUpperCase()}
+                </div>
+              )}
               <div>
                 <div className="flex flex-wrap items-center gap-2.5">
                   <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">

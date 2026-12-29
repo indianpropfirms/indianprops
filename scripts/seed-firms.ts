@@ -100,6 +100,7 @@ async function main() {
           legal_entity_name = excluded.legal_entity_name,
           company_description = excluded.company_description,
           official_website = excluded.official_website,
+          logo_url = excluded.logo_url,
           country = excluded.country,
           state = excluded.state,
           city = excluded.city,

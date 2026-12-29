@@ -5,14 +5,11 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowUpDown,
-  ExternalLink,
-  FileText,
   Search,
   SlidersHorizontal,
   X,
 } from "lucide-react";
 import { CompareSelectedDialog } from "@/components/compare/compare-selected-dialog";
-import { SourceDialog } from "@/components/compare/source-dialog";
 import { TooltipHint } from "@/components/compare/tooltip-hint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,8 +54,8 @@ function FirmLogo({ name, logoUrl }: { name: string; logoUrl: string | null }) {
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={logoUrl}
-      alt=""
-      className="size-9 shrink-0 rounded-lg border border-slate-200 bg-white object-contain"
+      alt={`${name} logo`}
+      className="size-9 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white object-contain"
     />
   ) : (
     <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-navy text-xs font-bold text-white">
@@ -154,7 +151,6 @@ export function CompareView({ dataset }: { dataset: CompareDataset }) {
   const [query, setQuery] = React.useState("");
   const [sortBy, setSortBy] = React.useState<SortKey>("default");
   const [selectedSlugs, setSelectedSlugs] = React.useState<string[]>([]);
-  const [sourceRow, setSourceRow] = React.useState<ComparisonRow | null>(null);
   const [compareOpen, setCompareOpen] = React.useState(false);
 
   const availableSizes = React.useMemo(
@@ -237,8 +233,7 @@ export function CompareView({ dataset }: { dataset: CompareDataset }) {
             </p>
           </div>
           <p className="text-xs text-slate-500 lg:max-w-xs lg:text-right">
-            Data is company-reported or information sourced from official
-            pages. Listing does not imply SEBI registration or endorsement.{" "}
+            Listing does not imply SEBI registration or endorsement.{" "}
             <Link
               href="/risk-disclosure"
               className="font-medium text-brand-green hover:underline"
@@ -468,8 +463,12 @@ export function CompareView({ dataset }: { dataset: CompareDataset }) {
                   const selected = selectedSlugs.includes(row.slug);
                   const selectionFull =
                     !selected && selectedSlugs.length >= MAX_COMPARE;
-                  const programmeNames = Array.from(
-                    new Set(row.matches.map((m) => m.programmeName))
+                  const evaluationTypes = Array.from(
+                    new Set(
+                      row.matches
+                        .map((m) => m.evaluationType)
+                        .filter((t): t is string => t !== null)
+                    )
                   );
                   return (
                     <tr
@@ -494,39 +493,20 @@ export function CompareView({ dataset }: { dataset: CompareDataset }) {
                             >
                               {row.name}
                             </Link>
-                            {programmeNames.length > 0 && (
+                            {evaluationTypes.length > 0 && (
                               <p className="mt-0.5 truncate text-[10px] font-medium text-slate-500">
-                                {programmeNames.join(" · ")}
+                                {evaluationTypes.join(" · ")}
                               </p>
                             )}
-                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                              <span className="text-[10px] text-slate-500">
-                                {row.verificationStatus}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => setSourceRow(row)}
-                                aria-label={`View sources and verification for ${row.name}`}
-                                title={[
-                                  `Source URL: ${row.sourceUrls[0] ?? "Not disclosed"}`,
-                                  `Last verified: ${formatDateValue(row.lastVerifiedAt)}`,
-                                  `Verification status: ${row.verificationStatus}`,
-                                ].join("\n")}
-                                className="inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] font-medium text-brand-green hover:bg-brand-green-soft focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-green"
+                            {row.hasConflict && (
+                              <span
+                                title={row.conflictNotes ?? "Conflicting official information"}
+                                className="mt-1 inline-flex items-center text-amber-600"
+                                aria-label="Conflicting official information recorded"
                               >
-                                <FileText className="size-3" aria-hidden="true" />
-                                Sources
-                              </button>
-                              {row.hasConflict && (
-                                <span
-                                  title={row.conflictNotes ?? "Conflicting official information"}
-                                  className="inline-flex items-center text-amber-600"
-                                  aria-label="Conflicting official information recorded"
-                                >
-                                  <AlertTriangle className="size-3.5" aria-hidden="true" />
-                                </span>
-                              )}
-                            </div>
+                                <AlertTriangle className="size-3.5" aria-hidden="true" />
+                              </span>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -551,21 +531,6 @@ export function CompareView({ dataset }: { dataset: CompareDataset }) {
                                 <span className="text-[10px] text-slate-500">
                                   incl. GST
                                 </span>
-                              )}
-                              {m.offerSourceUrl && (
-                                <a
-                                  href={m.offerSourceUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  aria-label={`Official fee source for ${row.name}`}
-                                  title={m.offerSourceUrl}
-                                  className="text-slate-400 hover:text-brand-green"
-                                >
-                                  <ExternalLink
-                                    className="size-3"
-                                    aria-hidden="true"
-                                  />
-                                </a>
                               )}
                             </div>
                           )}
@@ -700,7 +665,6 @@ export function CompareView({ dataset }: { dataset: CompareDataset }) {
           </Link>
         </div>
 
-        <SourceDialog row={sourceRow} onClose={() => setSourceRow(null)} />
         <CompareSelectedDialog
           open={compareOpen}
           onOpenChange={setCompareOpen}

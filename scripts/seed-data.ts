@@ -222,7 +222,7 @@ export const SEED_COMPANIES: SeedCompany[] = [
     company_description:
       "Simulated Proprietary Research and Stipend Program (SPRSP) operating in a 100% simulated environment with Allocated Research Capital and performance-based research stipends (subject to TDS).",
     official_website: "https://www.propatrade.com/",
-    logo_url: null,
+    logo_url: "/logos/propatrade.png",
     country: "India",
     state: "Andhra Pradesh",
     city: "Tirupati",
@@ -539,7 +539,7 @@ export const SEED_COMPANIES: SeedCompany[] = [
     company_description:
       "Simulated prop-firm evaluation platform for Indian intraday traders of NIFTY, BANKNIFTY, SENSEX, and 200+ NSE F&O stocks with INR fees and payouts.",
     official_website: "https://bharathfundedtrader.com/",
-    logo_url: null,
+    logo_url: "/logos/bharath-funded-trader.png",
     country: "India",
     state: "Maharashtra",
     city: "Mumbai",
@@ -857,7 +857,7 @@ export const SEED_COMPANIES: SeedCompany[] = [
     company_description:
       "Indian stock market prop trading platform operated by BRVS Education Pvt Ltd in Surat, offering Classic Challenges (points-based), Instant Funding, and 1-Step Challenge.",
     official_website: "https://www.indifunded.com/",
-    logo_url: null,
+    logo_url: "/logos/indifunded.png",
     country: "India",
     state: "Gujarat",
     city: "Surat",
@@ -1149,7 +1149,7 @@ export const SEED_COMPANIES: SeedCompany[] = [
     company_description:
       "Mumbai-based simulated assessment platform for Indian intraday index participants (NIFTY, BANKNIFTY, SENSEX) with INR fees and payouts.",
     official_website: "https://propfunded.in/",
-    logo_url: null,
+    logo_url: "/logos/propfunded.png",
     country: "India",
     state: "Maharashtra",
     city: "Mumbai",
@@ -1435,7 +1435,7 @@ export const SEED_COMPANIES: SeedCompany[] = [
     company_description:
       "Indian NSE index options prop firm operated by IndieFunded Private Limited (Rajasthan). Offers 2-Step, 1-Step, and Instant Funding with INR fees (incl. 18% GST) and UPI/bank payouts.",
     official_website: "https://www.indiefunded.in/",
-    logo_url: null,
+    logo_url: "/logos/indiefunded.svg",
     country: "India",
     state: "Rajasthan",
     city: null,

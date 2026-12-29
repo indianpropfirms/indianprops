@@ -17,6 +17,7 @@ export type CompareProgramme = {
   programme_name: string;
   programme_slug: string;
   programme_type: string;
+  evaluation_type: string | null;
   profit_share_min: number | null;
   profit_share_max: number | null;
   payout_frequency: string | null;
@@ -81,26 +82,6 @@ export type CompareCoupon = {
   is_valid_active: boolean;
 };
 
-export type CompareSource = {
-  company_id: string;
-  programme_id: string | null;
-  source_type: string;
-  source_url: string;
-  source_title: string | null;
-  verification_status: string;
-  extracted_at: string | null;
-};
-
-export type CompareVerification = {
-  company_id: string;
-  verification_type: string;
-  status: string;
-  summary: string;
-  discrepancy_details: string | null;
-  evidence_url: string | null;
-  checked_at: string | null;
-};
-
 export type CompareDataset = {
   companies: CompareCompany[];
   programmes: CompareProgramme[];
@@ -108,13 +89,12 @@ export type CompareDataset = {
   phases: ComparePhase[];
   rules: CompareRules[];
   coupons: CompareCoupon[];
-  sources: CompareSource[];
-  verifications: CompareVerification[];
 };
 
 export type ResolvedOffer = {
   programmeName: string;
   programmeType: string;
+  evaluationType: string | null;
   feeAmount: number | null;
   feeIncludesGst: boolean | null;
   offerSourceUrl: string | null;
@@ -130,8 +110,6 @@ export type ResolvedOffer = {
   feeRefund: string;
   coupon: string;
   couponNote: string | null;
-  sourceUrls: string[];
-  lastVerifiedAt: string | null;
   // Numeric keys for sorting (null when undisclosed)
   sortFee: number | null;
   sortProfitShare: number | null;
@@ -146,27 +124,9 @@ export type ComparisonRow = {
   brandName: string;
   logoUrl: string | null;
   officialWebsite: string | null;
-  verificationStatus: string;
   hasConflict: boolean;
   conflictNotes: string | null;
   matches: ResolvedOffer[];
-  sourceUrls: string[];
-  sourceDetails: Array<{
-    sourceType: string;
-    sourceUrl: string;
-    sourceTitle: string | null;
-    verificationStatus: string;
-    extractedAt: string | null;
-  }>;
-  verifications: Array<{
-    verificationType: string;
-    status: string;
-    summary: string;
-    discrepancyDetails: string | null;
-    evidenceUrl: string | null;
-    checkedAt: string | null;
-  }>;
-  lastVerifiedAt: string | null;
   sortFee: number | null;
   sortProfitShare: number | null;
   sortDailyDrawdown: number | null;

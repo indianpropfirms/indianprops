@@ -471,7 +471,7 @@ export function CompareView({ dataset }: { dataset: CompareDataset }) {
                   );
                   return (
                     <tr
-                      key={row.companyId}
+                      key={row.rowKey}
                       className="group transition-colors hover:bg-slate-50/70"
                     >
                       <td className="sticky left-0 z-10 border-r border-slate-200 bg-white px-4 py-3 align-top group-hover:bg-slate-50">
@@ -492,10 +492,16 @@ export function CompareView({ dataset }: { dataset: CompareDataset }) {
                             >
                               {row.name}
                             </Link>
-                            {evaluationTypes.length > 0 && (
+                            {row.programmeLabel ? (
                               <p className="mt-0.5 truncate text-[10px] font-medium text-slate-500">
-                                {evaluationTypes.join(" · ")}
+                                {row.programmeLabel}
                               </p>
+                            ) : (
+                              evaluationTypes.length > 0 && (
+                                <p className="mt-0.5 truncate text-[10px] font-medium text-slate-500">
+                                  {evaluationTypes.join(" · ")}
+                                </p>
+                              )
                             )}
                           </div>
                         </div>

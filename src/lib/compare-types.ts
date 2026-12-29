@@ -118,10 +118,12 @@ export type ResolvedOffer = {
 };
 
 export type ComparisonRow = {
+  rowKey: string;
   companyId: string;
   slug: string;
   name: string;
   brandName: string;
+  programmeLabel: string | null;
   logoUrl: string | null;
   officialWebsite: string | null;
   hasConflict: boolean;

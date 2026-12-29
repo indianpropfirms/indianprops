@@ -23,6 +23,9 @@ export function classifyModel(programmeType: string): string {
   if ((CORE_MODELS as readonly string[]).includes(programmeType)) {
     return programmeType;
   }
+  if (programmeType === "FastTrack" || programmeType === "ProTrack") {
+    return "2-Step";
+  }
   return "Other";
 }
 
@@ -362,11 +365,13 @@ export function buildComparisonRows(
     dataset.rules.map((r) => [r.programme_id, r])
   );
 
-  return dataset.companies.map((company) => {
+  const rows: ComparisonRow[] = [];
+
+  for (const company of dataset.companies) {
     const programmes = dataset.programmes.filter(
       (p) => p.company_id === company.id && classifyModel(p.programme_type) === modelKey
     );
-    const matches: ResolvedOffer[] = [];
+    const programmeMatches: Array<{ programme: CompareProgramme; offer: ResolvedOffer }> = [];
     if (accountSize !== null) {
       for (const programme of programmes) {
         const offers = dataset.offers.filter(
@@ -375,40 +380,71 @@ export function buildComparisonRows(
             o.account_size === accountSize
         );
         for (const offer of offers) {
-          matches.push(
-            resolveOffer(
+          programmeMatches.push({
+            programme,
+            offer: resolveOffer(
               dataset,
               company,
               programme,
               offer,
               phasesByProgramme.get(programme.id) ?? [],
               rulesByProgramme.get(programme.id)
-            )
-          );
+            ),
+          });
         }
       }
     }
 
-    return {
-      companyId: company.id,
-      slug: company.slug,
-      name: company.name,
-      brandName: company.brand_name,
-      logoUrl: company.logo_url,
-      officialWebsite: company.official_website,
-      hasConflict: company.has_conflict,
-      conflictNotes: company.conflict_notes,
-      matches,
-      sortFee: aggregateSort(matches, (m) => m.sortFee, "min"),
-      sortProfitShare: aggregateSort(matches, (m) => m.sortProfitShare, "max"),
-      sortDailyDrawdown: aggregateSort(matches, (m) => m.sortDailyDrawdown, "min"),
-      sortMaximumDrawdown: aggregateSort(
+    if (programmeMatches.length <= 1) {
+      const matches = programmeMatches.map((pm) => pm.offer);
+      rows.push({
+        rowKey: company.id,
+        companyId: company.id,
+        slug: company.slug,
+        name: company.name,
+        brandName: company.brand_name,
+        programmeLabel: programmeMatches[0]?.programme.programme_name ?? null,
+        logoUrl: company.logo_url,
+        officialWebsite: company.official_website,
+        hasConflict: company.has_conflict,
+        conflictNotes: company.conflict_notes,
         matches,
-        (m) => m.sortMaximumDrawdown,
-        "min"
-      ),
-    };
-  });
+        sortFee: aggregateSort(matches, (m) => m.sortFee, "min"),
+        sortProfitShare: aggregateSort(matches, (m) => m.sortProfitShare, "max"),
+        sortDailyDrawdown: aggregateSort(matches, (m) => m.sortDailyDrawdown, "min"),
+        sortMaximumDrawdown: aggregateSort(
+          matches,
+          (m) => m.sortMaximumDrawdown,
+          "min"
+        ),
+      });
+    } else {
+      // Emit separate rows when a firm has multiple programmes in the same model
+      // (e.g., PropaTrade 2-Step FastTrack and 2-Step ProTrack).
+      for (const { programme, offer } of programmeMatches) {
+        const matches = [offer];
+        rows.push({
+          rowKey: `${company.id}:${programme.id}`,
+          companyId: company.id,
+          slug: company.slug,
+          name: company.name,
+          brandName: company.brand_name,
+          programmeLabel: programme.programme_name,
+          logoUrl: company.logo_url,
+          officialWebsite: company.official_website,
+          hasConflict: company.has_conflict,
+          conflictNotes: company.conflict_notes,
+          matches,
+          sortFee: offer.sortFee,
+          sortProfitShare: offer.sortProfitShare,
+          sortDailyDrawdown: offer.sortDailyDrawdown,
+          sortMaximumDrawdown: offer.sortMaximumDrawdown,
+        });
+      }
+    }
+  }
+
+  return rows;
 }
 
 /** All published offers for a firm under a model, used in the focused side-by-side view. */

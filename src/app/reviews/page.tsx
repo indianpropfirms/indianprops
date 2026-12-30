@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { getBackend } from "@/lib/backend-client";
 import { getUserProfileByGoogleSub } from "@/lib/reviews-queries";
 import { getReviewsByUser, getPayoutProofsByUser } from "@/lib/reviews-queries";
 import { ReviewCard } from "@/components/reviews/review-card";
 import { Card } from "@/components/ui/card";
+import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Your Reviews | IndianProps",
@@ -14,6 +16,9 @@ export const metadata: Metadata = {
 export const instant = false;
 
 export default async function ReviewsPage() {
+  // Force dynamic rendering so auth is checked per-request
+  await cookies();
+
   let sessionUser: { id: string; name?: string; email?: string } | null = null;
 
   if (
@@ -25,12 +30,34 @@ export default async function ReviewsPage() {
       const { data } = await backend.auth.getSession();
       sessionUser = data.session?.user ?? null;
     } catch {
-      // Backend not available during build or session unavailable
+      // Backend not available or session error
     }
   }
 
   if (!sessionUser) {
-    redirect("/");
+    return (
+      <div className="bg-slate-50 py-20 min-h-screen">
+        <div className="mx-auto max-w-2xl px-4 sm:px-6 lg:px-8 text-center">
+          <Card>
+            <div className="p-8 text-center">
+              <h2 className="text-xl font-semibold text-slate-900 mb-2">
+                Sign in to access your reviews
+              </h2>
+              <p className="text-sm text-slate-600 mb-6">
+                You need to sign in with your Google account to view and
+                manage your reviews and payout proof reports.
+              </p>
+              <Link
+                href="/"
+                className="w-full bg-brand-green text-sm font-semibold text-white hover:bg-[#166534] rounded-lg px-4 py-3 text-center"
+              >
+                Continue with Google
+              </Link>
+            </div>
+          </Card>
+        </div>
+      </div>
+    );
   }
 
   const profile = await getUserProfileByGoogleSub(sessionUser.id);

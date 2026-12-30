@@ -19,7 +19,7 @@ export const navigation = [
   { label: "Explore Firms", href: "/firms" },
   { label: "Compare", href: "/compare" },
   { label: "Coupons & Deals", feature: "Coupons & Deals" },
-  { label: "Reviews", feature: "Reviews" },
+  { label: "Reviews", href: "/reviews" },
   { label: "Complaints", feature: "Complaints" },
   { label: "About Us", href: "/#about" },
 ] as const;

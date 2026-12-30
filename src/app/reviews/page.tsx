@@ -14,9 +14,20 @@ export const metadata: Metadata = {
 export const instant = false;
 
 export default async function ReviewsPage() {
-  const backend = getBackend();
-  const { data } = await backend.auth.getSession();
-  const sessionUser = data.session?.user;
+  let sessionUser: { id: string; name?: string; email?: string } | null = null;
+
+  if (
+    process.env.AMPLIFY_BACKEND_URL &&
+    process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY
+  ) {
+    try {
+      const backend = getBackend();
+      const { data } = await backend.auth.getSession();
+      sessionUser = data.session?.user ?? null;
+    } catch {
+      // Backend not available during build or session unavailable
+    }
+  }
 
   if (!sessionUser) {
     redirect("/");

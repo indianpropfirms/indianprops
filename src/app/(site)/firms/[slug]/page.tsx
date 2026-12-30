@@ -14,6 +14,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getFirmBySlug } from "@/lib/firms-queries";
+import { queryDb } from "@/lib/db";
 import {
   displayOrNotDisclosed,
   formatAccountSize,
@@ -61,6 +62,50 @@ async function FirmProfileContent({ params }: { params: Params }) {
   }
 
   const { company, programmes, contacts, sources, metrics, coupons } = data;
+  const [profileDetails, payoutReports] = await Promise.all([
+    queryDb<{
+      short_description: string | null;
+      operating_countries: string | null;
+      payment_methods: string | null;
+      supported_platforms: string | null;
+      support_availability: string | null;
+      minimum_age: number | null;
+      restricted_countries: string | null;
+      terms_url: string | null;
+      refund_policy: string | null;
+      general_faq: string | null;
+      contact_email: string | null;
+      contact_phone: string | null;
+      social_links: Record<string, string>;
+    }>(
+      `select short_description, operating_countries, payment_methods,
+              supported_platforms, support_availability, minimum_age,
+              restricted_countries, terms_url, refund_policy, general_faq,
+              contact_email, contact_phone, social_links
+       from public.firm_profile_details where company_id = $1`,
+      [company.id]
+    ),
+    queryDb<{
+      trader_display_name: string;
+      account_size: string | number;
+      programme_label: string | null;
+      payout_amount: string | number;
+      payout_date: string;
+      processing_days: number | null;
+      payment_method: string | null;
+      status: string;
+    }>(
+      `select trader_display_name, account_size::text, programme_label,
+              payout_amount::text, payout_date::text, processing_days,
+              payment_method, status
+       from public.firm_payout_reports
+       where company_id = $1 and public_approval = 'Approved'
+       order by payout_date desc
+       limit 20`,
+      [company.id]
+    ),
+  ]);
+  const details = profileDetails[0] ?? null;
 
   return (
     <div className="bg-slate-50 py-8 sm:py-12">
@@ -128,6 +173,94 @@ async function FirmProfileContent({ params }: { params: Params }) {
             </div>
           </div>
         </Card>
+
+        {/* Firm Overview */}
+        {(details?.short_description || details?.operating_countries || details?.payment_methods || details?.supported_platforms || details?.support_availability || details?.minimum_age || details?.restricted_countries) && (
+          <Card className="mt-8 border-slate-200 bg-white p-6 sm:p-8">
+            <h2 className="text-lg font-semibold text-slate-900 mb-4">
+              Firm Overview
+            </h2>
+            {details.short_description && (
+              <p className="mb-4 text-sm leading-relaxed text-slate-600">
+                {details.short_description}
+              </p>
+            )}
+            <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+              {details.operating_countries && (
+                <div>
+                  <dt className="text-xs text-slate-500">
+                    Operating Countries
+                  </dt>
+                  <dd className="mt-0.5 font-medium text-slate-900">
+                    {details.operating_countries}
+                  </dd>
+                </div>
+              )}
+              {details.payment_methods && (
+                <div>
+                  <dt className="text-xs text-slate-500">Payment Methods</dt>
+                  <dd className="mt-0.5 font-medium text-slate-900">
+                    {details.payment_methods}
+                  </dd>
+                </div>
+              )}
+              {details.supported_platforms && (
+                <div>
+                  <dt className="text-xs text-slate-500">
+                    Supported Platforms
+                  </dt>
+                  <dd className="mt-0.5 font-medium text-slate-900">
+                    {details.supported_platforms}
+                  </dd>
+                </div>
+              )}
+              {details.support_availability && (
+                <div>
+                  <dt className="text-xs text-slate-500">
+                    Support Availability
+                  </dt>
+                  <dd className="mt-0.5 font-medium text-slate-900">
+                    {details.support_availability}
+                  </dd>
+                </div>
+              )}
+              {details.minimum_age !== null && (
+                <div>
+                  <dt className="text-xs text-slate-500">Minimum Age</dt>
+                  <dd className="mt-0.5 font-medium text-slate-900">
+                    {details.minimum_age} years
+                  </dd>
+                </div>
+              )}
+              {details.restricted_countries && (
+                <div>
+                  <dt className="text-xs text-slate-500">
+                    Restricted Countries
+                  </dt>
+                  <dd className="mt-0.5 font-medium text-slate-900">
+                    {details.restricted_countries}
+                  </dd>
+                </div>
+              )}
+              {details.contact_email && (
+                <div>
+                  <dt className="text-xs text-slate-500">Contact Email</dt>
+                  <dd className="mt-0.5 font-medium text-slate-900">
+                    {details.contact_email}
+                  </dd>
+                </div>
+              )}
+              {details.contact_phone && (
+                <div>
+                  <dt className="text-xs text-slate-500">Contact Phone</dt>
+                  <dd className="mt-0.5 font-medium text-slate-900">
+                    {details.contact_phone}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          </Card>
+        )}
 
         {/* Legal & Business Details */}
         <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -499,6 +632,79 @@ async function FirmProfileContent({ params }: { params: Params }) {
             ))}
           </div>
         </section>
+
+        {/* Payout Reports */}
+        {payoutReports.length > 0 && (
+          <Card className="mt-8 border-slate-200 bg-white p-6 sm:p-8">
+            <h2 className="text-lg font-semibold text-slate-900 mb-4">
+              Payout Reports
+            </h2>
+            <p className="mt-1 mb-4 text-xs text-slate-500">
+              Trader names are shown as display names or initials for privacy.
+              Payout reports are firm-submitted and not independently verified.
+            </p>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-100">
+                    <th className="pb-3 px-4 text-xs font-medium text-slate-500">
+                      Trader
+                    </th>
+                    <th className="pb-3 px-4 text-xs font-medium text-slate-500">
+                      Account Size
+                    </th>
+                    <th className="pb-3 px-4 text-xs font-medium text-slate-500">
+                      Programme
+                    </th>
+                    <th className="pb-3 px-4 text-xs font-medium text-slate-500">
+                      Payout
+                    </th>
+                    <th className="pb-3 px-4 text-xs font-medium text-slate-500">
+                      Date
+                    </th>
+                    <th className="pb-3 px-4 text-xs font-medium text-slate-500">
+                      Status
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {payoutReports.map((p) => (
+                    <tr key={p.trader_display_name + p.payout_date}>
+                      <td className="py-3 px-4 font-medium text-slate-900">
+                        {p.trader_display_name}
+                      </td>
+                      <td className="py-3 px-4 text-slate-700">
+                        {formatINR(typeof p.account_size === "string" ? Number(p.account_size) : p.account_size)}
+                      </td>
+                      <td className="py-3 px-4 text-slate-700">
+                        {p.programme_label ?? "—"}
+                      </td>
+                      <td className="py-3 px-4 font-medium text-slate-900">
+                        {formatINR(typeof p.payout_amount === "string" ? Number(p.payout_amount) : p.payout_amount)}
+                      </td>
+                      <td className="py-3 px-4 text-slate-500 text-xs">
+                        {p.payout_date}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                            p.status === "Processed"
+                              ? "bg-emerald-50 text-emerald-800"
+                              : p.status === "Pending"
+                                ? "bg-amber-50 text-amber-800"
+                                : "bg-rose-50 text-rose-800"
+                          }`}
+                        >
+                          {p.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        )}
 
         {/* Company Metrics & Sources */}
         <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">

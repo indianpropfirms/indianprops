@@ -11,18 +11,12 @@ export const metadata: Metadata = {
   description: "Manage your submitted reviews and payout proof reports.",
 };
 
-export default async function ReviewsPage() {
-  let sessionUser: { id: string; name?: string; email?: string } | null = null;
+export const instant = false;
 
-  if (process.env.AMPLIFY_BACKEND_URL && process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY) {
-    try {
-      const backend = getBackend();
-      const { data } = await backend.auth.getSession();
-      sessionUser = data.session?.user ?? null;
-    } catch {
-      // Backend not configured or session unavailable
-    }
-  }
+export default async function ReviewsPage() {
+  const backend = getBackend();
+  const { data } = await backend.auth.getSession();
+  const sessionUser = data.session?.user;
 
   if (!sessionUser) {
     redirect("/");

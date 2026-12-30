@@ -17,6 +17,7 @@ import { getFirmBySlug } from "@/lib/firms-queries";
 import { queryDb } from "@/lib/db";
 import { getReviewStats, getReviewsForFirm } from "@/lib/reviews-queries";
 import { RatingStars } from "@/components/reviews/rating-stars";
+import { ReviewSubmissionSection } from "@/components/reviews/review-submission-section";
 import {
   displayOrNotDisclosed,
   formatAccountSize,
@@ -855,6 +856,11 @@ async function FirmProfileContent({ params }: { params: Params }) {
               )}
             </div>
           </div>
+        </section>
+
+        {/* Submit Review Form */}
+        <section className="mt-12">
+          <ReviewSubmissionSection companyId={company.id} />
         </section>
 
         {/* Company Metrics & Sources */}

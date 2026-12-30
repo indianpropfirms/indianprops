@@ -70,7 +70,7 @@ async function FirmsDirectoryContent({
         <div className="max-w-3xl">
           <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
             <Building2 className="size-3.5" aria-hidden="true" />
-            Live PostgreSQL Directory
+            Updated from Official Sources
           </div>
           <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
             Explore Indian Trading Firms

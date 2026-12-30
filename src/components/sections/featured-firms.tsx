@@ -30,7 +30,7 @@ export function FeaturedFirms({ firms }: { firms: LandingFirm[] }) {
           <SectionHeading
             eyebrow="Live directory"
             title="Trading Firms Listed on IndianProps"
-            description="Fees, rules and profit splits shown here come straight from each firm's official disclosures — updated in our PostgreSQL directory."
+            description="Fees, rules and profit splits shown here come straight from each firm's official disclosures, updated as providers publish changes."
           />
           <Link
             href="/firms"

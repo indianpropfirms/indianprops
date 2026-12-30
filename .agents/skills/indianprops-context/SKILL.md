@@ -1,10 +1,11 @@
 ---
 name: indianprops-context
 description: >-
-  Project vision, BRD requirements, compliance guardrails, PostgreSQL directory
-  architecture, and admin RBAC for IndianProps (a Prop Firm Match + Trustpilot
-  style platform for Indian trading firms). Use when planning, building, or
-  reviewing any feature, UI, database query, or copy for IndianProps.
+  Project vision, BRD requirements, compliance and public-copy confidentiality
+  guardrails, PostgreSQL directory architecture, and admin RBAC for IndianProps
+  (a Prop Firm Match + Trustpilot style platform for Indian trading firms). Use
+  when planning, building, or reviewing any feature, UI, database query, or copy
+  for IndianProps.
 ---
 
 # IndianProps — Project Context & Architecture Skill
@@ -25,6 +26,7 @@ description: >-
 - **Discrepancies & Conflicts:** If official pages disagree, record the discrepancy (`has_conflict`, `conflict_notes`, `company_verifications`) rather than silently merging entities.
 - **No Guarantees / Regulatory Clarity:** Never claim IndianProps guarantees legitimacy or payouts. Presence of a CIN or GSTIN never implies SEBI registration or approval.
 - **Risk Disclosure Placement:** Keep the detailed Trading Risk Disclosure in the footer and `/risk-disclosure` page, never as a hero banner.
+- **No Internal / Technical Details in Public UI (Security Hygiene):** Never reveal implementation or infrastructure details in user-facing copy — headings, badges, eyebrows, descriptions, tooltips, empty states, error messages, metadata, alt text, or console-visible strings. This includes database engine or schema names (PostgreSQL, SQL, JSONB, table/column names, migrations, seeds, queries), hosting/infrastructure (AWS, Amplify, backend URLs, environment variables, keys), framework/runtime (Next.js, React, server-side, cache), internal statuses or audit logs, admin emails, and raw errors or stack traces. Write only in user terms: "official sources", "listed firms", "updated regularly", "Not disclosed". Keep technical facts in server-only code and internal docs. When in doubt, remove the technical detail rather than rephrase it.
 
 ## 3. Current Codebase Architecture
 

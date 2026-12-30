@@ -185,7 +185,7 @@ export function Hero({ landing }: { landing: LandingData }) {
                     Live directory snapshot
                   </p>
                   <p className="text-xs text-slate-400">
-                    Straight from our PostgreSQL database
+                    Sourced from official firm disclosures
                   </p>
                 </div>
               </div>

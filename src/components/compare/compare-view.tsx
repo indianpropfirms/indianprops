@@ -44,8 +44,8 @@ const TERMS = {
   minDays: "Minimum number of active trading days required before an assessment can be completed.",
   maxDays: "Maximum assessment window or time limit, where disclosed by the provider.",
   payout: "Published payout cycle or requested withdrawal frequency. Actual processing depends on the provider.",
-  feeRefund: "Provider's published fee refund policy, if any. Undisclosed means no policy is published in our sourced records.",
-  coupon: "Only coupons with Active status and confirmed validity are shown as active. Expired or unverified codes are labelled as such.",
+  feeRefund: "Provider's published fee refund policy, if any. Undisclosed means the provider has not published a policy.",
+  coupon: "Only valid, confirmed codes are shown as active. Expired or unverified codes are labelled as such.",
 } as const;
 
 function FirmLogo({ name, logoUrl }: { name: string; logoUrl: string | null }) {
@@ -221,7 +221,7 @@ export function CompareView({ dataset }: { dataset: CompareDataset }) {
           <div className="max-w-3xl">
             <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
               <span className="size-1.5 rounded-full bg-brand-green" />
-              Live PostgreSQL Data · All figures in INR
+              Official-Sourced Figures · All amounts in INR
             </div>
             <h1 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
               Compare Indian Prop Firms

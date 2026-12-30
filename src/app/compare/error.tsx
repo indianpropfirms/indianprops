@@ -25,7 +25,7 @@ export default function CompareError({
           Unable to load the comparison data
         </h1>
         <p className="mt-2 text-sm text-slate-600">
-          We couldn&apos;t fetch live firm records right now. Please try again.
+          We couldn&apos;t load the comparison right now. Please try again.
         </p>
         <Button
           type="button"

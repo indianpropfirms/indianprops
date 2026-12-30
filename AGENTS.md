@@ -15,3 +15,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## IndianProps Project Guardrails
+
+Follow `.agents/skills/indianprops-context/SKILL.md` for all product, compliance, and public-copy rules. In particular, never expose internal or technical implementation details (database engine, schema, hosting, framework, env vars, internal statuses, raw errors) in any user-facing website copy.

@@ -201,6 +201,21 @@ export async function getUserProfileById(userId: string): Promise<UserProfile | 
 }
 
 /**
+ * Get user profile by display name.
+ */
+export async function getUserProfileByDisplayName(displayName: string): Promise<UserProfile | null> {
+  const rows = await queryDb<UserProfile>(
+    `select id, google_sub, email, display_name, avatar_initials,
+            created_at::text, updated_at::text
+     from public.review_user_profiles
+     where display_name = $1
+     limit 1`,
+    [displayName]
+  );
+  return rows[0] ?? null;
+}
+
+/**
  * Update user display name.
  */
 export async function updateUserDisplayName(

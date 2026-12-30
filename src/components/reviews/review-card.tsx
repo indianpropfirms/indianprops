@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -169,7 +170,12 @@ export function ReviewCard({
           <div className="flex-1 min-w-0">
             <div className="flex items-start gap-2">
               <h4 className="text-sm font-semibold text-slate-900 truncate">
-                {review.user?.display_name ?? "Trader"}
+                <Link
+                  href={`/trader/${review.user?.display_name?.toLowerCase().replace(/\s+/g, "-") ?? "trader"}`}
+                  className="text-slate-900 hover:text-brand-green"
+                >
+                  {review.user?.display_name ?? "Trader"}
+                </Link>
               </h4>
               {review.reply_type === "official_firm_response" ? (
                 <Badge className="inline-flex items-center rounded-full border border-slate-200 px-2 py-0.5 text-[10px] text-brand-green border-brand-green/20 bg-brand-green/5">

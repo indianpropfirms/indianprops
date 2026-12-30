@@ -4,7 +4,6 @@ import * as React from "react";
 import { useAuth } from "@/components/auth-provider";
 import { Card } from "@/components/ui/card";
 import { ReviewForm } from "@/components/reviews/review-form";
-import Link from "next/link";
 
 type ReviewSubmissionSectionProps = {
   companyId: string;
@@ -13,7 +12,7 @@ type ReviewSubmissionSectionProps = {
 export function ReviewSubmissionSection({
   companyId,
 }: ReviewSubmissionSectionProps) {
-  const { user } = useAuth();
+  const { user, signInWithGoogle } = useAuth();
 
   return (
     <Card>
@@ -33,12 +32,13 @@ export function ReviewSubmissionSection({
             <p className="text-sm text-slate-600 mb-4">
               Sign in to write a review of this firm.
             </p>
-            <Link
-              href="/"
+            <button
+              type="button"
+              onClick={() => void signInWithGoogle("/firms/" + companyId)}
               className="inline-flex items-center gap-2 rounded-lg bg-brand-green px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#166534]"
             >
               Sign in with Google
-            </Link>
+            </button>
           </div>
         )}
       </div>

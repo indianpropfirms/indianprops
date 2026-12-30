@@ -5,9 +5,6 @@ export type CompareCompany = {
   brand_name: string;
   logo_url: string | null;
   official_website: string | null;
-  verification_status: string;
-  has_conflict: boolean;
-  conflict_notes: string | null;
   last_verified_at: string | null;
 };
 
@@ -126,8 +123,6 @@ export type ComparisonRow = {
   programmeLabel: string | null;
   logoUrl: string | null;
   officialWebsite: string | null;
-  hasConflict: boolean;
-  conflictNotes: string | null;
   matches: ResolvedOffer[];
   sortFee: number | null;
   sortProfitShare: number | null;

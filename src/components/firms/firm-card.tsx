@@ -1,12 +1,5 @@
 import Link from "next/link";
-import {
-  AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
-  ExternalLink,
-  ShieldAlert,
-  Tag,
-} from "lucide-react";
+import { ArrowRight, ExternalLink, Tag } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import type { FirmDirectoryItem } from "@/lib/firms-queries";
@@ -15,21 +8,6 @@ import {
   formatDateValue,
   formatINR,
 } from "@/lib/format";
-
-function getVerificationBadgeClass(status: string) {
-  switch (status) {
-    case "Verified":
-      return "border-emerald-200 bg-emerald-50 text-emerald-800";
-    case "Partially verified":
-      return "border-sky-200 bg-sky-50 text-sky-800";
-    case "Information sourced":
-      return "border-slate-200 bg-slate-100 text-slate-700";
-    case "Under review":
-      return "border-amber-200 bg-amber-50 text-amber-800";
-    default:
-      return "border-slate-200 bg-slate-50 text-slate-600";
-  }
-}
 
 export function FirmCard({ firm }: { firm: FirmDirectoryItem }) {
   const profitShareText =
@@ -79,17 +57,6 @@ export function FirmCard({ firm }: { firm: FirmDirectoryItem }) {
             </div>
           </div>
 
-          <Badge
-            variant="outline"
-            className={getVerificationBadgeClass(firm.verification_status)}
-          >
-            {firm.verification_status === "Verified" ? (
-              <CheckCircle2 className="mr-1 size-3" aria-hidden="true" />
-            ) : (
-              <ShieldAlert className="mr-1 size-3" aria-hidden="true" />
-            )}
-            {firm.verification_status}
-          </Badge>
         </div>
 
         <div className="mt-4 flex flex-wrap gap-1.5">
@@ -114,13 +81,6 @@ export function FirmCard({ firm }: { firm: FirmDirectoryItem }) {
           <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-slate-600">
             {firm.company_description}
           </p>
-        )}
-
-        {firm.has_conflict && (
-          <div className="mt-3 flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 text-xs text-amber-900">
-            <AlertTriangle className="size-3.5 shrink-0 text-amber-600" aria-hidden="true" />
-            <span>Discrepancy / manual review note recorded</span>
-          </div>
         )}
 
         <dl className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-slate-100 bg-slate-50/80 p-3.5 text-xs">
@@ -167,7 +127,7 @@ export function FirmCard({ firm }: { firm: FirmDirectoryItem }) {
 
       <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4 text-xs text-slate-500">
         <span>
-          Verified: {formatDateValue(firm.last_verified_at ?? firm.updated_at)}
+          Updated: {formatDateValue(firm.last_verified_at ?? firm.updated_at)}
         </span>
         <div className="flex items-center gap-3">
           {firm.official_website && (

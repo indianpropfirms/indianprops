@@ -4,14 +4,11 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  AlertTriangle,
   ArrowLeft,
   Building2,
-  CheckCircle2,
   ExternalLink,
   FileText,
   Scale,
-  ShieldAlert,
   Tag,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -63,8 +60,7 @@ async function FirmProfileContent({ params }: { params: Params }) {
     notFound();
   }
 
-  const { company, programmes, contacts, sources, metrics, verifications, coupons } =
-    data;
+  const { company, programmes, contacts, sources, metrics, coupons } = data;
 
   return (
     <div className="bg-slate-50 py-8 sm:py-12">
@@ -94,31 +90,15 @@ async function FirmProfileContent({ params }: { params: Params }) {
                 </div>
               )}
               <div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
-                    {company.name}
-                  </h1>
-                  <Badge
-                    variant="outline"
-                    className="border-sky-200 bg-sky-50 text-sky-800"
-                  >
-                    {company.verification_status === "Verified" ? (
-                      <CheckCircle2 className="mr-1 size-3.5" aria-hidden="true" />
-                    ) : (
-                      <ShieldAlert className="mr-1 size-3.5" aria-hidden="true" />
-                    )}
-                    {company.verification_status}
-                  </Badge>
-                </div>
+                <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
+                  {company.name}
+                </h1>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Badge variant="secondary" className="bg-slate-100 text-slate-700">
                     {company.business_model}
                   </Badge>
                   <Badge variant="outline" className="border-slate-200 text-slate-700">
                     Environment: {company.trading_environment}
-                  </Badge>
-                  <Badge variant="outline" className="border-slate-200 text-slate-700">
-                    Status: {company.company_status}
                   </Badge>
                 </div>
                 {company.company_description && (
@@ -142,24 +122,11 @@ async function FirmProfileContent({ params }: { params: Params }) {
                 </a>
               )}
               <span className="text-xs text-slate-500">
-                Last verified:{" "}
+                Last updated:{" "}
                 {formatDateValue(company.last_verified_at ?? company.updated_at)}
               </span>
             </div>
           </div>
-
-          {company.has_conflict && company.conflict_notes && (
-            <div className="mt-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-              <AlertTriangle
-                className="mt-0.5 size-5 shrink-0 text-amber-600"
-                aria-hidden="true"
-              />
-              <div>
-                <p className="font-semibold">Discrepancy / Manual Review Notice</p>
-                <p className="mt-1 text-amber-900">{company.conflict_notes}</p>
-              </div>
-            </div>
-          )}
         </Card>
 
         {/* Legal & Business Details */}
@@ -574,7 +541,7 @@ async function FirmProfileContent({ params }: { params: Params }) {
           <Card className="border-slate-200 bg-white p-6">
             <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
               <FileText className="size-5 text-brand-green" aria-hidden="true" />
-              Official Sources & Verification Log
+              Official Sources
             </h2>
             <ul className="mt-4 space-y-3 text-xs">
               {sources.map((s) => (
@@ -602,25 +569,6 @@ async function FirmProfileContent({ params }: { params: Params }) {
                     {s.source_url}
                     <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
                   </a>
-                </li>
-              ))}
-              {verifications.map((v) => (
-                <li
-                  key={v.id}
-                  className="rounded-xl border border-slate-200 bg-white p-3"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-800">
-                      {v.verification_type}
-                    </span>
-                    <Badge variant="outline" className="text-[11px]">
-                      {v.status}
-                    </Badge>
-                  </div>
-                  <p className="mt-1 text-slate-600">{v.summary}</p>
-                  {v.discrepancy_details && (
-                    <p className="mt-1 text-amber-800">{v.discrepancy_details}</p>
-                  )}
                 </li>
               ))}
             </ul>

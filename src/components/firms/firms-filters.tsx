@@ -35,14 +35,6 @@ const PROGRAMME_TYPES = [
   "Research Programme",
 ];
 
-const VERIFICATION_STATUSES = [
-  "Verified",
-  "Partially verified",
-  "Information sourced",
-  "Under review",
-  "Unverified",
-];
-
 export function FirmsFilters({
   initialFilters,
   instruments,
@@ -66,9 +58,6 @@ export function FirmsFilters({
   const [minProfitShare, setMinProfitShare] = React.useState(
     initialFilters.minProfitShare ?? ""
   );
-  const [verificationStatus, setVerificationStatus] = React.useState(
-    initialFilters.verificationStatus ?? ""
-  );
   const [couponOnly, setCouponOnly] = React.useState(
     Boolean(initialFilters.couponOnly)
   );
@@ -82,7 +71,6 @@ export function FirmsFilters({
       accountSize,
       feeRange,
       minProfitShare,
-      verificationStatus,
       couponOnly,
       ...overrides,
     };
@@ -94,8 +82,6 @@ export function FirmsFilters({
     if (merged.accountSize) params.set("accountSize", merged.accountSize);
     if (merged.feeRange) params.set("feeRange", merged.feeRange);
     if (merged.minProfitShare) params.set("minProfitShare", merged.minProfitShare);
-    if (merged.verificationStatus)
-      params.set("verificationStatus", merged.verificationStatus);
     if (merged.couponOnly) params.set("couponOnly", "true");
 
     const qs = params.toString();
@@ -110,7 +96,6 @@ export function FirmsFilters({
     setAccountSize("");
     setFeeRange("");
     setMinProfitShare("");
-    setVerificationStatus("");
     setCouponOnly(false);
     router.push("/firms");
   };
@@ -259,23 +244,6 @@ export function FirmsFilters({
           <option value="80">80%+ Share</option>
           <option value="85">85%+ Share</option>
           <option value="90">90%+ Share</option>
-        </select>
-
-        <select
-          aria-label="Verification status"
-          value={verificationStatus}
-          onChange={(e) => {
-            setVerificationStatus(e.target.value);
-            applyFilters({ verificationStatus: e.target.value });
-          }}
-          className={selectClass}
-        >
-          <option value="">All Verification Statuses</option>
-          {VERIFICATION_STATUSES.map((vs) => (
-            <option key={vs} value={vs}>
-              {vs}
-            </option>
-          ))}
         </select>
 
         <label className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700">

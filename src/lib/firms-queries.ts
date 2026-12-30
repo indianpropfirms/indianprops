@@ -10,7 +10,6 @@ export type FirmDirectoryFilters = {
   feeRange?: string;
   minProfitShare?: string;
   couponOnly?: boolean;
-  verificationStatus?: string;
 };
 
 export type FirmDirectoryItem = {
@@ -25,8 +24,6 @@ export type FirmDirectoryItem = {
   state: string | null;
   business_model: string;
   trading_environment: string;
-  verification_status: string;
-  has_conflict: boolean;
   featured: boolean;
   last_verified_at: string | null;
   updated_at: string;
@@ -63,11 +60,6 @@ export async function getFirmsDirectory(
   if (filters.businessModel) {
     const p = addParam(filters.businessModel);
     conditions.push(`c.business_model = ${p}`);
-  }
-
-  if (filters.verificationStatus) {
-    const p = addParam(filters.verificationStatus);
-    conditions.push(`c.verification_status = ${p}`);
   }
 
   if (filters.programmeType) {
@@ -162,8 +154,6 @@ export async function getFirmsDirectory(
       c.state,
       c.business_model,
       c.trading_environment,
-      c.verification_status,
-      c.has_conflict,
       c.featured,
       c.last_verified_at::text,
       c.updated_at::text,
@@ -265,10 +255,6 @@ export async function getFirmBySlug(slug: string) {
     business_model: string;
     trading_environment: string;
     regulatory_status: string | null;
-    company_status: string;
-    verification_status: string;
-    has_conflict: boolean;
-    conflict_notes: string | null;
     last_verified_at: string | null;
     updated_at: string;
   }>(
@@ -276,8 +262,7 @@ export async function getFirmBySlug(slug: string) {
       id, name, slug, brand_name, legal_entity_name, company_description,
       official_website, logo_url, country, state, city, registered_address,
       cin, gstin, founded_year, incorporation_date::text, operating_since::text,
-      business_model, trading_environment, regulatory_status, company_status,
-      verification_status, has_conflict, conflict_notes,
+      business_model, trading_environment, regulatory_status,
       last_verified_at::text, updated_at::text
      from public.companies
      where slug = $1
@@ -288,8 +273,7 @@ export async function getFirmBySlug(slug: string) {
   const company = companies[0];
   if (!company) return null;
 
-  const [programmes, contacts, sources, metrics, verifications, coupons] =
-    await Promise.all([
+  const [programmes, contacts, sources, metrics, coupons] = await Promise.all([
       queryDb<{
         id: string;
         programme_name: string;
@@ -335,10 +319,8 @@ export async function getFirmBySlug(slug: string) {
         source_url: string;
         source_title: string | null;
         extracted_at: string;
-        content_summary: string | null;
-        verification_status: string;
       }>(
-        `select id, source_type, source_url, source_title, extracted_at::text, content_summary, verification_status
+        `select id, source_type, source_url, source_title, extracted_at::text
          from public.company_sources
          where company_id = $1
          order by extracted_at desc`,
@@ -350,28 +332,12 @@ export async function getFirmBySlug(slug: string) {
         metric_value: string;
         metric_unit: string | null;
         attribution: string;
-        verification_status: string;
         source_url: string | null;
       }>(
-        `select id, metric_name, metric_value, metric_unit, attribution, verification_status, source_url
+        `select id, metric_name, metric_value, metric_unit, attribution, source_url
          from public.company_metrics
          where company_id = $1
          order by created_at asc`,
-        [company.id]
-      ),
-      queryDb<{
-        id: string;
-        verification_type: string;
-        status: string;
-        summary: string;
-        discrepancy_details: string | null;
-        evidence_url: string | null;
-        checked_at: string;
-      }>(
-        `select id, verification_type, status, summary, discrepancy_details, evidence_url, checked_at::text
-         from public.company_verifications
-         where company_id = $1
-         order by checked_at desc`,
         [company.id]
       ),
       queryDb<{
@@ -510,7 +476,6 @@ export async function getFirmBySlug(slug: string) {
     contacts,
     sources,
     metrics,
-    verifications,
     coupons,
   };
 }

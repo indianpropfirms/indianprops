@@ -55,7 +55,6 @@ async function FirmsDirectoryContent({
     accountSize: pickString(sp.accountSize),
     feeRange: pickString(sp.feeRange),
     minProfitShare: pickString(sp.minProfitShare),
-    verificationStatus: pickString(sp.verificationStatus),
     couponOnly: pickString(sp.couponOnly) === "true",
   };
 

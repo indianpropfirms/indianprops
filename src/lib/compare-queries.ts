@@ -22,7 +22,7 @@ export async function getCompareData(): Promise<CompareDataset> {
       queryDb<CompareCompany>(
         `select
            id, slug, name, brand_name, logo_url, official_website,
-           verification_status, has_conflict, conflict_notes, last_verified_at::text
+           last_verified_at::text
           from public.companies
           where company_status = 'Active'
           order by featured desc, name asc`

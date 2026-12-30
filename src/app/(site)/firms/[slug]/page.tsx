@@ -15,6 +15,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getFirmBySlug } from "@/lib/firms-queries";
 import { queryDb } from "@/lib/db";
+import { getReviewStats, getReviewsForFirm } from "@/lib/reviews-queries";
+import { RatingStars } from "@/components/reviews/rating-stars";
 import {
   displayOrNotDisclosed,
   formatAccountSize,
@@ -62,49 +64,52 @@ async function FirmProfileContent({ params }: { params: Params }) {
   }
 
   const { company, programmes, contacts, sources, metrics, coupons } = data;
-  const [profileDetails, payoutReports] = await Promise.all([
-    queryDb<{
-      short_description: string | null;
-      operating_countries: string | null;
-      payment_methods: string | null;
-      supported_platforms: string | null;
-      support_availability: string | null;
-      minimum_age: number | null;
-      restricted_countries: string | null;
-      terms_url: string | null;
-      refund_policy: string | null;
-      general_faq: string | null;
-      contact_email: string | null;
-      contact_phone: string | null;
-      social_links: Record<string, string>;
-    }>(
-      `select short_description, operating_countries, payment_methods,
-              supported_platforms, support_availability, minimum_age,
-              restricted_countries, terms_url, refund_policy, general_faq,
-              contact_email, contact_phone, social_links
-       from public.firm_profile_details where company_id = $1`,
-      [company.id]
-    ),
-    queryDb<{
-      trader_display_name: string;
-      account_size: string | number;
-      programme_label: string | null;
-      payout_amount: string | number;
-      payout_date: string;
-      processing_days: number | null;
-      payment_method: string | null;
-      status: string;
-    }>(
-      `select trader_display_name, account_size::text, programme_label,
-              payout_amount::text, payout_date::text, processing_days,
-              payment_method, status
-       from public.firm_payout_reports
-       where company_id = $1 and public_approval = 'Approved'
-       order by payout_date desc
-       limit 20`,
-      [company.id]
-    ),
-  ]);
+  const [profileDetails, payoutReports, reviewStats, allReviews] =
+    await Promise.all([
+      queryDb<{
+        short_description: string | null;
+        operating_countries: string | null;
+        payment_methods: string | null;
+        supported_platforms: string | null;
+        support_availability: string | null;
+        minimum_age: number | null;
+        restricted_countries: string | null;
+        terms_url: string | null;
+        refund_policy: string | null;
+        general_faq: string | null;
+        contact_email: string | null;
+        contact_phone: string | null;
+        social_links: Record<string, string>;
+      }>(
+        `select short_description, operating_countries, payment_methods,
+                supported_platforms, support_availability, minimum_age,
+                restricted_countries, terms_url, refund_policy, general_faq,
+                contact_email, contact_phone, social_links
+         from public.firm_profile_details where company_id = $1`,
+        [company.id]
+      ),
+      queryDb<{
+        trader_display_name: string;
+        account_size: string | number;
+        programme_label: string | null;
+        payout_amount: string | number;
+        payout_date: string;
+        processing_days: number | null;
+        payment_method: string | null;
+        status: string;
+      }>(
+        `select trader_display_name, account_size::text, programme_label,
+                payout_amount::text, payout_date::text, processing_days,
+                payment_method, status
+         from public.firm_payout_reports
+         where company_id = $1 and public_approval = 'Approved'
+         order by payout_date desc
+         limit 20`,
+        [company.id]
+      ),
+      getReviewStats(company.id),
+      getReviewsForFirm(company.id, "newest"),
+    ]);
   const details = profileDetails[0] ?? null;
 
   return (
@@ -705,6 +710,152 @@ async function FirmProfileContent({ params }: { params: Params }) {
             </div>
           </Card>
         )}
+
+        {/* Reviews & Ratings */}
+        <section className="mt-8">
+          <div className="flex items-start justify-between gap-4 mb-6">
+            <div>
+              <h2 className="text-2xl font-bold text-slate-900">
+                Reviews &amp; Ratings
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                {reviewStats.total_reviews} trader review{
+                  reviewStats.total_reviews !== 1 ? "s" : ""
+                } submitted by the community.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-4">
+            {/* Rating Summary */}
+            <div className="lg:col-span-1">
+              <Card className="p-6">
+                <div className="text-center">
+                  <div className="flex items-center justify-center gap-2 mb-2">
+                    <RatingStars
+                      rating={
+                        reviewStats.average_rating ??
+                        Math.round(
+                          (reviewStats.rating_distribution["1"] +
+                            reviewStats.rating_distribution["2"] * 2 +
+                            reviewStats.rating_distribution["3"] * 3 +
+                            reviewStats.rating_distribution["4"] * 4 +
+                            reviewStats.rating_distribution["5"] * 5) /
+                            Math.max(reviewStats.total_reviews, 1)
+                        )
+                      }
+                      size={32}
+                    />
+                  </div>
+                  <div className="mb-2">
+                    <span className="text-3xl font-bold text-slate-900">
+                      {reviewStats.average_rating?.toFixed(1) ?? "—"}
+                    </span>
+                    <span className="ml-1 text-xs text-slate-500">
+                      / 5
+                    </span>
+                  </div>
+                  <p className="text-sm text-slate-600">
+                    {reviewStats.total_reviews} review{
+                      reviewStats.total_reviews !== 1 ? "s" : ""
+                    }
+                  </p>
+                </div>
+
+                <div className="mt-6 space-y-2">
+                  {[5, 4, 3, 2, 1].map((star) => {
+                    const count =
+                      reviewStats.rating_distribution[star.toString()] ?? 0;
+                    const pct =
+                      reviewStats.total_reviews > 0
+                        ? Math.round((count / reviewStats.total_reviews) * 100)
+                        : 0;
+                    return (
+                      <div
+                        key={star}
+                        className="flex items-center gap-2 text-xs"
+                      >
+                        <span className="w-8 text-right text-slate-500">
+                          {star}
+                        </span>
+                        <div className="flex-1 h-1 bg-slate-200 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-brand-green"
+                            style={{ width: `${pct}%` }}
+                          ></div>
+                        </div>
+                        <span className="w-8 text-right text-slate-600 font-medium">
+                          {count}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </Card>
+            </div>
+
+            {/* Reviews List */}
+            <div className="lg:col-span-3 space-y-4">
+              {allReviews.length === 0 ? (
+                <Card className="p-8 text-center">
+                  <p className="text-sm text-slate-500">
+                    No reviews yet. Be the first to share your experience.
+                  </p>
+                </Card>
+              ) : (
+                allReviews.map((review) => (
+                  <Card key={review.id} className="p-4">
+                    <div className="flex items-start gap-3 mb-2">
+                      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-600">
+                        {review.user?.avatar_initials ?? "TR"}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-slate-900">
+                          {review.user?.display_name ?? "Trader"}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          {new Date(review.created_at).toLocaleDateString(
+                            "en-IN"
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 mb-2">
+                      <RatingStars
+                        rating={review.overall_rating}
+                        size={14}
+                      />
+                      <span className="text-xs text-slate-500">
+                        {review.overall_rating} / 5
+                      </span>
+                    </div>
+                    <p className="text-sm text-slate-700 leading-relaxed mb-2">
+                      {review.written_review}
+                    </p>
+                    {review.category_ratings &&
+                      review.category_ratings.length > 0 && (
+                        <div className="mb-3 flex flex-wrap gap-2">
+                          {review.category_ratings.map((cat) => (
+                            <span
+                              key={cat.category}
+                              className="inline-flex items-center rounded-full border border-slate-200 px-2 py-0.5 text-[10px] text-slate-600"
+                            >
+                              {cat.category.replace(/_/g, " ")}: {cat.rating}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-50">
+                      <span className="text-xs text-slate-500">
+                        {review.helpful_count ?? 0} helpful
+                      </span>
+                    </div>
+                  </Card>
+                ))
+              )}
+            </div>
+          </div>
+        </section>
 
         {/* Company Metrics & Sources */}
         <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">

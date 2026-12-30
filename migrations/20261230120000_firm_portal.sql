@@ -46,7 +46,7 @@ alter table public.company_metrics
   );
 
 -- 16. Extended firm profile fields (1:1 with companies, no duplication of core fields)
-create table public.firm_profile_details (
+create table if not exists public.firm_profile_details (
   company_id uuid primary key references public.companies(id) on delete cascade,
   short_description text,
   operating_countries text,
@@ -66,7 +66,7 @@ create table public.firm_profile_details (
 );
 
 -- 17. Prop firm login accounts (exactly one per company, bcrypt hash only)
-create table public.prop_firm_users (
+create table if not exists public.prop_firm_users (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null unique references public.companies(id) on delete cascade,
   username text not null unique,
@@ -87,7 +87,7 @@ create table public.prop_firm_users (
 );
 
 -- 18. Server-side sessions (only SHA-256 token hashes are stored)
-create table public.prop_firm_sessions (
+create table if not exists public.prop_firm_sessions (
   id uuid primary key default gen_random_uuid(),
   firm_user_id uuid not null references public.prop_firm_users(id) on delete cascade,
   company_id uuid not null references public.companies(id) on delete cascade,
@@ -98,11 +98,11 @@ create table public.prop_firm_sessions (
   last_seen_at timestamptz not null default now()
 );
 
-create index prop_firm_sessions_company_idx on public.prop_firm_sessions (company_id);
-create index prop_firm_sessions_expires_idx on public.prop_firm_sessions (expires_at);
+create index if not exists prop_firm_sessions_company_idx on public.prop_firm_sessions (company_id);
+create index if not exists prop_firm_sessions_expires_idx on public.prop_firm_sessions (expires_at);
 
 -- 19. Login attempt tracking for rate limiting and brute-force protection
-create table public.prop_firm_login_attempts (
+create table if not exists public.prop_firm_login_attempts (
   id uuid primary key default gen_random_uuid(),
   username text not null,
   ip_hash text not null,
@@ -110,13 +110,13 @@ create table public.prop_firm_login_attempts (
   created_at timestamptz not null default now()
 );
 
-create index prop_firm_login_attempts_username_idx
+create index if not exists prop_firm_login_attempts_username_idx
   on public.prop_firm_login_attempts (username, created_at desc);
-create index prop_firm_login_attempts_ip_idx
+create index if not exists prop_firm_login_attempts_ip_idx
   on public.prop_firm_login_attempts (ip_hash, created_at desc);
 
 -- 20. Firm-submitted change requests (approval workflow)
-create table public.firm_change_requests (
+create table if not exists public.firm_change_requests (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null references public.companies(id) on delete cascade,
   submitted_by uuid references public.prop_firm_users(id) on delete set null,
@@ -147,13 +147,13 @@ create table public.firm_change_requests (
   updated_at timestamptz not null default now()
 );
 
-create index firm_change_requests_company_status_idx
+create index if not exists firm_change_requests_company_status_idx
   on public.firm_change_requests (company_id, status, created_at desc);
-create index firm_change_requests_status_idx
+create index if not exists firm_change_requests_status_idx
   on public.firm_change_requests (status, created_at desc);
 
 -- 21. Firm-submitted payout reports (privacy-safe by default)
-create table public.firm_payout_reports (
+create table if not exists public.firm_payout_reports (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null references public.companies(id) on delete cascade,
   trader_display_name text not null,
@@ -180,13 +180,13 @@ create table public.firm_payout_reports (
   updated_at timestamptz not null default now()
 );
 
-create index firm_payout_reports_company_date_idx
+create index if not exists firm_payout_reports_company_date_idx
   on public.firm_payout_reports (company_id, payout_date desc);
-create index firm_payout_reports_public_idx
+create index if not exists firm_payout_reports_public_idx
   on public.firm_payout_reports (public_approval, payout_date desc);
 
 -- 22. Private payout evidence (bytes stored in PostgreSQL, never public)
-create table public.payout_evidence_files (
+create table if not exists public.payout_evidence_files (
   id uuid primary key default gen_random_uuid(),
   payout_report_id uuid not null references public.firm_payout_reports(id) on delete cascade,
   company_id uuid not null references public.companies(id) on delete cascade,
@@ -200,13 +200,13 @@ create table public.payout_evidence_files (
   created_at timestamptz not null default now()
 );
 
-create index payout_evidence_files_report_idx
+create index if not exists payout_evidence_files_report_idx
   on public.payout_evidence_files (payout_report_id);
-create index payout_evidence_files_company_idx
+create index if not exists payout_evidence_files_company_idx
   on public.payout_evidence_files (company_id);
 
 -- 23. Unified audit log for portal changes and reviews
-create table public.firm_audit_logs (
+create table if not exists public.firm_audit_logs (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null references public.companies(id) on delete cascade,
   actor_type text not null check (
@@ -223,9 +223,9 @@ create table public.firm_audit_logs (
   created_at timestamptz not null default now()
 );
 
-create index firm_audit_logs_company_created_idx
+create index if not exists firm_audit_logs_company_created_idx
   on public.firm_audit_logs (company_id, created_at desc);
-create index firm_audit_logs_entity_idx
+create index if not exists firm_audit_logs_entity_idx
   on public.firm_audit_logs (entity_type, entity_id);
 
 -- RLS enabled on every new table. No anon/authenticated policies or grants:

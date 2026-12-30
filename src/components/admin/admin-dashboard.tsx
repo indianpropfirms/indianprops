@@ -17,7 +17,7 @@ import {
   upsertCompanyAction,
   upsertCouponAction,
   upsertMetricAction,
-} from "@/app/admin/actions";
+} from "@/app/(site)/admin/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

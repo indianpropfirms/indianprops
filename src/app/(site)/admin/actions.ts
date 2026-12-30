@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getDbPool } from "@/lib/db";
+import { generateTemporaryPassword, hashPassword } from "@/lib/firm-auth";
 
 function strOrNull(val: FormDataEntryValue | null): string | null {
   if (typeof val !== "string") return null;
@@ -393,5 +394,193 @@ export async function addSourceAction(formData: FormData) {
   );
 
   revalidatePath("/firms");
+  revalidatePath("/admin");
+}
+
+// ---------- Prop Firm Portal account management (Super Admin only) ----------
+
+async function requireSuperAdminActor(): Promise<string> {
+  const admin = await requireAdmin();
+  return admin.user.email;
+}
+
+export async function adminProvisionFirmAccountAction(
+  formData: FormData
+): Promise<void> {
+  const actor = await requireSuperAdminActor();
+  const companyId = strOrNull(formData.get("company_id"));
+  if (!companyId) throw new Error("Company is required.");
+
+  const pool = await getDbPool();
+  const company = await pool.query<{ id: string; slug: string; name: string }>(
+    `select id, slug, name from public.companies where id = $1`,
+    [companyId]
+  );
+  if (!company.rows[0]) throw new Error("Company not found.");
+
+  const existing = await pool.query(
+    `select id from public.prop_firm_users where company_id = $1`,
+    [companyId]
+  );
+  if (existing.rowCount && existing.rowCount > 0) {
+    throw new Error("This firm already has a portal account.");
+  }
+
+  const username = company.rows[0].slug.toLowerCase();
+  const tempPassword = generateTemporaryPassword();
+  const hash = await hashPassword(tempPassword);
+  const inserted = await pool.query<{ id: string }>(
+    `insert into public.prop_firm_users
+       (company_id, username, password_hash, must_change_password, created_by)
+     values ($1, $2, $3, true, $4)
+     returning id`,
+    [companyId, username, hash, actor]
+  );
+  await pool.query(
+    `insert into public.firm_audit_logs
+       (company_id, actor_type, actor_label, action, entity_type, entity_id, status)
+     values ($1, 'super_admin', $2, 'account_provisioned', 'prop_firm_user', $3, 'Recorded')`,
+    [companyId, actor, inserted.rows[0].id]
+  );
+
+  revalidatePath("/admin");
+}
+
+export async function adminSetFirmAccountActiveAction(
+  formData: FormData
+): Promise<void> {
+  const actor = await requireSuperAdminActor();
+  const firmUserId = strOrNull(formData.get("firm_user_id"));
+  const active = formData.get("active") === "true";
+  if (!firmUserId) throw new Error("Firm account is required.");
+
+  const pool = await getDbPool();
+  const updated = await pool.query<{ company_id: string }>(
+    `update public.prop_firm_users
+     set active = $1, updated_at = now()
+     where id = $2
+     returning company_id`,
+    [active, firmUserId]
+  );
+  const companyId = updated.rows[0]?.company_id;
+  if (!companyId) throw new Error("Firm account not found.");
+
+  if (!active) {
+    await pool.query(
+      `delete from public.prop_firm_sessions where firm_user_id = $1`,
+      [firmUserId]
+    );
+  }
+
+  await pool.query(
+    `insert into public.firm_audit_logs
+       (company_id, actor_type, actor_label, action, entity_type, entity_id, status)
+     values ($1, 'super_admin', $2, $3, 'prop_firm_user', $4, 'Recorded')`,
+    [
+      companyId,
+      actor,
+      active ? "account_enabled" : "account_disabled",
+      firmUserId,
+    ]
+  );
+  revalidatePath("/admin");
+}
+
+export async function adminResetFirmPasswordAction(
+  formData: FormData
+): Promise<void> {
+  const actor = await requireSuperAdminActor();
+  const firmUserId = strOrNull(formData.get("firm_user_id"));
+  if (!firmUserId) throw new Error("Firm account is required.");
+
+  const pool = await getDbPool();
+  const tempPassword = generateTemporaryPassword();
+  const hash = await hashPassword(tempPassword);
+  const updated = await pool.query<{ company_id: string }>(
+    `update public.prop_firm_users
+     set password_hash = $1, must_change_password = true,
+         failed_login_count = 0, locked_until = null, updated_at = now()
+     where id = $2
+     returning company_id`,
+    [hash, firmUserId]
+  );
+  const companyId = updated.rows[0]?.company_id;
+  if (!companyId) throw new Error("Firm account not found.");
+
+  await pool.query(
+    `delete from public.prop_firm_sessions where firm_user_id = $1`,
+    [firmUserId]
+  );
+  await pool.query(
+    `insert into public.firm_audit_logs
+       (company_id, actor_type, actor_label, action, entity_type, entity_id, status)
+     values ($1, 'super_admin', $2, 'password_reset', 'prop_firm_user', $3, 'Recorded')`,
+    [companyId, actor, firmUserId]
+  );
+
+  revalidatePath("/admin");
+}
+
+export async function adminUnlockFirmAccountAction(
+  formData: FormData
+): Promise<void> {
+  const actor = await requireSuperAdminActor();
+  const firmUserId = strOrNull(formData.get("firm_user_id"));
+  if (!firmUserId) throw new Error("Firm account is required.");
+
+  const pool = await getDbPool();
+  const updated = await pool.query<{ company_id: string }>(
+    `update public.prop_firm_users
+     set failed_login_count = 0, locked_until = null, updated_at = now()
+     where id = $1
+     returning company_id`,
+    [firmUserId]
+  );
+  const companyId = updated.rows[0]?.company_id;
+  if (!companyId) throw new Error("Firm account not found.");
+
+  await pool.query(
+    `insert into public.firm_audit_logs
+       (company_id, actor_type, actor_label, action, entity_type, entity_id, status)
+     values ($1, 'super_admin', $2, 'account_unlocked', 'prop_firm_user', $3, 'Recorded')`,
+    [companyId, actor, firmUserId]
+  );
+  revalidatePath("/admin");
+}
+
+export async function adminCreateFirmAccountAction(
+  formData: FormData
+): Promise<void> {
+  const actor = await requireSuperAdminActor();
+  const companyId = strOrNull(formData.get("company_id"));
+  const username = strOrNull(formData.get("username"))?.toLowerCase() ?? "";
+  if (!companyId || !/^[a-z0-9][a-z0-9_-]{2,49}$/.test(username)) {
+    throw new Error("Select a company and provide a valid username.");
+  }
+
+  const pool = await getDbPool();
+  const tempPassword = generateTemporaryPassword();
+  const hash = await hashPassword(tempPassword);
+  try {
+    const inserted = await pool.query<{ id: string }>(
+      `insert into public.prop_firm_users
+         (company_id, username, password_hash, must_change_password, created_by)
+       values ($1, $2, $3, true, $4)
+       returning id`,
+      [companyId, username, hash, actor]
+    );
+    await pool.query(
+      `insert into public.firm_audit_logs
+         (company_id, actor_type, actor_label, action, entity_type, entity_id, status)
+       values ($1, 'super_admin', $2, 'account_provisioned', 'prop_firm_user', $3, 'Recorded')`,
+      [companyId, actor, inserted.rows[0].id]
+    );
+  } catch (err) {
+    const code = (err as { code?: string })?.code;
+    if (code === "23505") {
+      throw new Error("A firm account already exists for this company or username.");
+    }
+    throw err;
+  }
   revalidatePath("/admin");
 }

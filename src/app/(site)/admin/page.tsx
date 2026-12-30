@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { Lock, ShieldAlert } from "lucide-react";
 import { AdminDashboard } from "@/components/admin/admin-dashboard";
+import { FirmAccountsPanel } from "@/components/admin/firm-accounts-panel";
 import { Card } from "@/components/ui/card";
 import { getAdminSession } from "@/lib/admin-auth";
 import { queryDb } from "@/lib/db";
@@ -133,6 +134,26 @@ async function AdminPageContent() {
     ),
   ]);
 
+  const firmAccounts = await queryDb<{
+    id: string;
+    company_id: string;
+    company_name: string;
+    slug: string;
+    username: string;
+    active: boolean;
+    must_change_password: boolean;
+    locked_until: string | null;
+    last_login_at: string | null;
+    created_at: string;
+  }>(
+    `select u.id, u.company_id, c.name as company_name, c.slug, u.username,
+            u.active, u.must_change_password, u.locked_until::text,
+            u.last_login_at::text, u.created_at::text
+     from public.prop_firm_users u
+     join public.companies c on c.id = u.company_id
+     order by c.name asc`
+  );
+
   return (
     <div className="bg-slate-50 py-10">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -143,6 +164,16 @@ async function AdminPageContent() {
           importLogs={importLogs}
           history={history}
         />
+        <div className="mt-8">
+          <FirmAccountsPanel
+            accounts={firmAccounts}
+            companies={companies.map((c) => ({
+              id: c.id,
+              name: c.name,
+              slug: c.slug,
+            }))}
+          />
+        </div>
       </div>
     </div>
   );

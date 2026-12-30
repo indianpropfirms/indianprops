@@ -13,7 +13,7 @@ type AuthContextValue = {
   user: AuthUser | null;
   loading: boolean;
   error: string | null;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: (callbackURL?: string) => Promise<void>;
   signOut: () => Promise<void>;
   clearError: () => void;
 };
@@ -62,26 +62,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const signInWithGoogle = React.useCallback(async () => {
-    setError(null);
-    try {
-      const { data, error: signInError } = await getBackend().auth.signIn.social({
-        provider: "google",
-        callbackURL: `${window.location.origin}/`,
-      });
-      if (signInError || !data?.url) {
-        setError(
-          signInError?.code === "PROVIDER_NOT_FOUND"
-            ? "Google sign-in is not enabled yet. Please try again later."
-            : "Could not start Google sign-in. Please try again."
-        );
-        return;
+  const signInWithGoogle = React.useCallback(
+    async (callbackURL?: string) => {
+      setError(null);
+      try {
+        const { data, error: signInError } =
+          await getBackend().auth.signIn.social({
+            provider: "google",
+            callbackURL: `${window.location.origin}${callbackURL ?? "/"}`,
+          });
+        if (signInError || !data?.url) {
+          setError(
+            signInError?.code === "PROVIDER_NOT_FOUND"
+              ? "Google sign-in is not enabled yet. Please try again later."
+              : "Could not start Google sign-in. Please try again."
+          );
+          return;
+        }
+        window.location.assign(data.url);
+      } catch {
+        setError("Could not start Google sign-in. Please try again.");
       }
-      window.location.assign(data.url);
-    } catch {
-      setError("Could not start Google sign-in. Please try again.");
-    }
-  }, []);
+    },
+    []
+  );
 
   const signOut = React.useCallback(async () => {
     setError(null);

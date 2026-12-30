@@ -5,6 +5,7 @@ import { createServerAuth } from "@aws-amplifygen3/auth-js/server";
 import { getUserProfileByGoogleSub } from "@/lib/reviews-queries";
 import { getReviewsByUser, getPayoutProofsByUser } from "@/lib/reviews-queries";
 import { ReviewCard } from "@/components/reviews/review-card";
+import { ReviewSignInButton } from "@/components/reviews/sign-in-button";
 import { Card } from "@/components/ui/card";
 import Link from "next/link";
 
@@ -72,12 +73,7 @@ export default async function ReviewsPage() {
                 You need to sign in with your Google account to view and
                 manage your reviews and payout proof reports.
               </p>
-              <Link
-                href="/"
-                className="w-full bg-brand-green text-sm font-semibold text-white hover:bg-[#166534] rounded-lg px-4 py-3 text-center"
-              >
-                Continue with Google
-              </Link>
+              <ReviewSignInButton />
             </div>
           </Card>
         </div>

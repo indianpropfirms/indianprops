@@ -7,8 +7,71 @@ import { ArrowRight, FileSearch2, Search } from "lucide-react";
 import { hero, siteConfig } from "@/lib/content";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import type { LandingData } from "@/lib/landing-queries";
 
-export function Hero() {
+function HeroStats({ stats }: { stats: LandingData["stats"] }) {
+  const entries = [
+    { label: "Firms listed", value: stats.firms },
+    { label: "Programmes tracked", value: stats.programmes },
+    { label: "Account offers priced", value: stats.offers },
+  ];
+  return (
+    <dl className="grid grid-cols-3 gap-2">
+      {entries.map((entry) => (
+        <div
+          key={entry.label}
+          className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2.5 text-center"
+        >
+          <dd className="text-xl font-bold text-white">{entry.value}</dd>
+          <dt className="mt-0.5 text-[10px] leading-tight text-slate-400">
+            {entry.label}
+          </dt>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function HeroFirmStrip({ firms }: { firms: LandingData["firms"] }) {
+  if (firms.length === 0) return null;
+  return (
+    <div className="space-y-2.5">
+      <p className="text-[10px] font-semibold tracking-[0.14em] text-slate-400 uppercase">
+        Research firms already covered
+      </p>
+      <ul className="flex flex-wrap gap-2">
+        {firms.map((firm) => (
+          <li key={firm.id}>
+            <Link
+              href={`/firms/${firm.slug}`}
+              className="group inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1 pr-3 pl-1 transition-colors hover:border-brand-green/40 hover:bg-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-green"
+            >
+              {firm.logo_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={firm.logo_url}
+                  alt={`${firm.name} logo`}
+                  width={24}
+                  height={24}
+                  className="size-6 rounded-full border border-white/10 bg-white object-contain"
+                />
+              ) : (
+                <span className="grid size-6 place-items-center rounded-full bg-navy-soft text-[9px] font-bold text-white">
+                  {firm.name.slice(0, 2).toUpperCase()}
+                </span>
+              )}
+              <span className="text-xs font-medium text-slate-200 group-hover:text-white">
+                {firm.name}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function Hero({ landing }: { landing: LandingData }) {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = React.useState("");
 
@@ -101,7 +164,7 @@ export function Hero() {
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="size-1 rounded-full bg-brand-green" aria-hidden="true" />
-              Rules &amp; fees side by side
+              Rules & fees side by side
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="size-1 rounded-full bg-brand-green" aria-hidden="true" />
@@ -111,7 +174,7 @@ export function Hero() {
         </div>
 
         <div className="relative">
-          <div className="rounded-2xl border border-white/12 bg-navy-soft/90 p-5 shadow-2xl shadow-black/40 sm:p-6">
+          <div className="space-y-5 rounded-2xl border border-white/12 bg-navy-soft/90 p-5 shadow-2xl shadow-black/40 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
               <div className="flex items-center gap-2.5">
                 <span className="grid size-8 place-items-center rounded-lg bg-brand-green/15 text-[#34d399]">
@@ -119,63 +182,33 @@ export function Hero() {
                 </span>
                 <div>
                   <p className="text-sm font-semibold text-white">
-                    Programme comparison
+                    Live directory snapshot
                   </p>
                   <p className="text-xs text-slate-400">
-                    Structure preview
+                    Straight from our PostgreSQL database
                   </p>
                 </div>
               </div>
-              <Badge className="h-6 border border-white/15 bg-white/5 text-[0.7rem] font-medium text-slate-300">
-                Illustrative preview
+              <Badge className="h-6 border border-brand-green/25 bg-brand-green/10 text-[0.7rem] font-medium text-[#4ade80]">
+                Updated regularly
               </Badge>
             </div>
 
-            <div className="mt-4 hidden grid-cols-[1.3fr_repeat(3,1fr)] gap-2 text-xs sm:grid">
-              <span className="px-2 py-2 text-slate-400">Criteria</span>
-              {hero.comparisonColumns.map((column) => (
-                <span
-                  key={column}
-                  className="rounded-md bg-white/5 px-2 py-2 text-center font-medium text-slate-200"
-                >
-                  {column}
-                </span>
-              ))}
-              {hero.comparisonRows.map((row) => (
-                <React.Fragment key={row}>
-                  <span className="px-2 py-3 text-slate-300">{row}</span>
-                  {hero.comparisonColumns.map((column) => (
-                    <span
-                      key={`${row}-${column}`}
-                      className="flex items-center justify-center rounded-md border border-white/5 bg-white/[0.02] py-3 text-slate-500"
-                    >
-                      —
-                    </span>
-                  ))}
-                </React.Fragment>
-              ))}
-            </div>
+            <HeroStats stats={landing.stats} />
+            <HeroFirmStrip firms={landing.firms} />
 
-            <ul className="mt-4 space-y-2.5 sm:hidden">
-              {hero.comparisonRows.map((row) => (
-                <li
-                  key={row}
-                  className="flex items-center justify-between rounded-lg border border-white/5 bg-white/[0.03] px-3 py-2.5 text-xs text-slate-300"
-                >
-                  <span>{row}</span>
-                  <span className="tracking-widest text-slate-500">— — —</span>
-                </li>
-              ))}
-            </ul>
-
-            <div className="mt-5 flex items-center justify-between gap-3 rounded-lg border border-brand-green/20 bg-brand-green/[0.07] px-3.5 py-2.5 text-xs text-slate-300">
-              <span>Compare rules, fees &amp; payout terms</span>
-              <span className="font-semibold text-[#34d399]">Coming soon</span>
-            </div>
+            <Link
+              href="/compare"
+              className="flex items-center justify-between gap-3 rounded-lg border border-brand-green/20 bg-brand-green/[0.07] px-3.5 py-2.5 text-xs text-slate-300 transition-colors hover:border-brand-green/40"
+            >
+              <span>Compare fees, rules & profit splits side by side</span>
+              <span className="font-semibold text-[#34d399]">Open compare</span>
+            </Link>
           </div>
 
           <p className="mt-3 text-center text-xs text-slate-400">
-            Layout illustration only — no real firm data or ratings shown.
+            Company-reported figures from official disclosures. Listing does
+            not imply endorsement.
           </p>
         </div>
       </div>

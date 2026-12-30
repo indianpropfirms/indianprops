@@ -31,14 +31,6 @@ export const hero = {
   primaryCta: "Explore Trading Firms",
   secondaryCta: "Compare Firms",
   searchPlaceholder: "Search trading firms or evaluation programmes...",
-  comparisonRows: [
-    "Evaluation fee",
-    "Account size",
-    "Profit target",
-    "Drawdown limit",
-    "Payout conditions",
-  ],
-  comparisonColumns: ["Firm A", "Firm B", "Firm C"],
 } as const;
 
 export const features = [
@@ -109,27 +101,6 @@ export const steps = [
     number: "04",
     title: "Decide",
     description: "Make your own informed decision.",
-  },
-] as const;
-
-export const couponPreviews = [
-  {
-    category: "Evaluation Fee Offer",
-    title: "Programme Discount Example",
-    note: "Illustrative layout only — no active code or discount is offered here.",
-    badge: "Illustrative demo",
-  },
-  {
-    category: "Promotional Deal",
-    title: "Limited-Time Offer Example",
-    note: "Illustrative layout only — no active code or discount is offered here.",
-    badge: "Illustrative demo",
-  },
-  {
-    category: "Community Deal",
-    title: "Special Promotion Example",
-    note: "Illustrative layout only — no active code or discount is offered here.",
-    badge: "Illustrative demo",
   },
 ] as const;
 

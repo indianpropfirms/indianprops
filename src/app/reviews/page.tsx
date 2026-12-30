@@ -5,9 +5,9 @@ import { createServerAuth } from "@aws-amplifygen3/auth-js/server";
 import { getUserProfileByGoogleSub } from "@/lib/reviews-queries";
 import { getReviewsByUser, getPayoutProofsByUser } from "@/lib/reviews-queries";
 import { ReviewCard } from "@/components/reviews/review-card";
+import type { ReviewCardData } from "@/components/reviews/review-card";
 import { ReviewSignInButton } from "@/components/reviews/sign-in-button";
 import { Card } from "@/components/ui/card";
-import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Your Reviews | IndianProps",
@@ -129,8 +129,9 @@ export default async function ReviewsPage() {
                     {myReviews.map((review) => (
                       <ReviewCard
                         key={review.id}
-                        review={review}
+                        review={review as ReviewCardData}
                         userId={profile.id}
+                        firmUserId={null}
                         isOwner={true}
                       />
                     ))}

@@ -17,6 +17,8 @@ import { getFirmBySlug } from "@/lib/firms-queries";
 import { queryDb } from "@/lib/db";
 import { getReviewStats, getReviewsForFirm } from "@/lib/reviews-queries";
 import { RatingStars } from "@/components/reviews/rating-stars";
+import { ReviewCard } from "@/components/reviews/review-card";
+import type { ReviewCardData } from "@/components/reviews/review-card";
 import { ReviewSubmissionSection } from "@/components/reviews/review-submission-section";
 import {
   displayOrNotDisclosed,
@@ -42,7 +44,10 @@ export async function generateMetadata({
   };
 }
 
-export default function FirmProfilePage({ params }: { params: Params }) {
+export default function FirmProfilePage({
+  params,
+  searchParams,
+}: { params: Params; searchParams: Promise<{ sort?: string }> }) {
   return (
     <Suspense
       fallback={
@@ -51,14 +56,19 @@ export default function FirmProfilePage({ params }: { params: Params }) {
         </div>
       }
     >
-      <FirmProfileContent params={params} />
+      <FirmProfileContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function FirmProfileContent({ params }: { params: Params }) {
+async function FirmProfileContent({
+  params,
+  searchParams,
+}: { params: Params; searchParams: Promise<{ sort?: string }> }) {
   await connection();
   const { slug } = await params;
+  const sp = await searchParams;
+  const sortBy = (sp.sort || "newest") as "newest" | "highest" | "lowest" | "helpful";
   const data = await getFirmBySlug(slug);
   if (!data) {
     notFound();
@@ -109,7 +119,7 @@ async function FirmProfileContent({ params }: { params: Params }) {
         [company.id]
       ),
       getReviewStats(company.id),
-      getReviewsForFirm(company.id, "newest"),
+      getReviewsForFirm(company.id, sortBy),
     ]);
   const details = profileDetails[0] ?? null;
 
@@ -725,6 +735,23 @@ async function FirmProfileContent({ params }: { params: Params }) {
                 } submitted by the community.
               </p>
             </div>
+            <div className="flex items-end gap-2">
+              <span className="text-sm text-slate-500 self-center">Sort by:</span>
+              <select
+                defaultValue={sortBy}
+                onChange={(e) => {
+                  const url = new URL(window.location.href);
+                  url.searchParams.set("sort", e.target.value);
+                  window.location.href = url.toString();
+                }}
+                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:ring-2 focus:ring-brand-green/50 focus:border-brand-green"
+              >
+                <option value="newest">Newest</option>
+                <option value="highest">Highest Rated</option>
+                <option value="lowest">Lowest Rated</option>
+                <option value="helpful">Most Helpful</option>
+              </select>
+            </div>
           </div>
 
           <div className="grid gap-6 lg:grid-cols-4">
@@ -805,53 +832,12 @@ async function FirmProfileContent({ params }: { params: Params }) {
                 </Card>
               ) : (
                 allReviews.map((review) => (
-                  <Card key={review.id} className="p-4">
-                    <div className="flex items-start gap-3 mb-2">
-                      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-600">
-                        {review.user?.avatar_initials ?? "TR"}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-slate-900">
-                          {review.user?.display_name ?? "Trader"}
-                        </p>
-                        <p className="text-[11px] text-slate-500">
-                          {new Date(review.created_at).toLocaleDateString(
-                            "en-IN"
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 mb-2">
-                      <RatingStars
-                        rating={review.overall_rating}
-                        size={14}
-                      />
-                      <span className="text-xs text-slate-500">
-                        {review.overall_rating} / 5
-                      </span>
-                    </div>
-                    <p className="text-sm text-slate-700 leading-relaxed mb-2">
-                      {review.written_review}
-                    </p>
-                    {review.category_ratings &&
-                      review.category_ratings.length > 0 && (
-                        <div className="mb-3 flex flex-wrap gap-2">
-                          {review.category_ratings.map((cat) => (
-                            <span
-                              key={cat.category}
-                              className="inline-flex items-center rounded-full border border-slate-200 px-2 py-0.5 text-[10px] text-slate-600"
-                            >
-                              {cat.category.replace(/_/g, " ")}: {cat.rating}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-50">
-                      <span className="text-xs text-slate-500">
-                        {review.helpful_count ?? 0} helpful
-                      </span>
-                    </div>
-                  </Card>
+                  <ReviewCard
+                    key={review.id}
+                    review={review as ReviewCardData}
+                    userId={null}
+                    firmUserId={null}
+                  />
                 ))
               )}
             </div>

@@ -831,71 +831,71 @@ function feedbackUrl(path: string, status: "success" | "error", message: string)
 export async function profileChangesAction(formData: FormData): Promise<void> {
   try {
     await submitProfileChangesAction({ status: "idle", message: null }, formData);
-    redirect(feedbackUrl("/propfirm/profile", "success", "Profile changes submitted for IndianProps review."));
   } catch (err) {
     redirect(feedbackUrl("/propfirm/profile", "error", err instanceof Error ? err.message : "Could not submit profile changes."));
   }
+  redirect(feedbackUrl("/propfirm/profile", "success", "Profile changes submitted for IndianProps review."));
 }
 
 export async function contactChangesAction(formData: FormData): Promise<void> {
   try {
     await submitContactChangesAction({ status: "idle", message: null }, formData);
-    redirect(feedbackUrl("/propfirm/profile", "success", "Contact changes submitted for review."));
   } catch (err) {
     redirect(feedbackUrl("/propfirm/profile", "error", err instanceof Error ? err.message : "Could not submit contact changes."));
   }
+  redirect(feedbackUrl("/propfirm/profile", "success", "Contact changes submitted for review."));
 }
 
 export async function programmeChangesAction(formData: FormData): Promise<void> {
   try {
     await submitProgrammeChangesAction({ status: "idle", message: null }, formData);
-    redirect(feedbackUrl("/propfirm/programmes", "success", "Programme change submitted for review."));
   } catch (err) {
     redirect(feedbackUrl("/propfirm/programmes", "error", err instanceof Error ? err.message : "Could not submit programme changes."));
   }
+  redirect(feedbackUrl("/propfirm/programmes", "success", "Programme change submitted for review."));
 }
 
 export async function offerChangesAction(formData: FormData): Promise<void> {
   try {
     await submitOfferChangesAction({ status: "idle", message: null }, formData);
-    redirect(feedbackUrl("/propfirm/pricing", "success", "Pricing change submitted for IndianProps review."));
   } catch (err) {
     redirect(feedbackUrl("/propfirm/pricing", "error", err instanceof Error ? err.message : "Could not submit pricing changes."));
   }
+  redirect(feedbackUrl("/propfirm/pricing", "success", "Pricing change submitted for IndianProps review."));
 }
 
 export async function phaseChangesAction(formData: FormData): Promise<void> {
   try {
     await submitPhaseChangesAction({ status: "idle", message: null }, formData);
-    redirect(feedbackUrl("/propfirm/programmes", "success", "Challenge phase submitted for review."));
   } catch (err) {
     redirect(feedbackUrl("/propfirm/programmes", "error", err instanceof Error ? err.message : "Could not submit phase changes."));
   }
+  redirect(feedbackUrl("/propfirm/programmes", "success", "Challenge phase submitted for review."));
 }
 
 export async function rulesChangesAction(formData: FormData): Promise<void> {
   try {
     await submitRulesChangesAction({ status: "idle", message: null }, formData);
-    redirect(feedbackUrl("/propfirm/rules", "success", "Trading rules submitted for review."));
   } catch (err) {
     redirect(feedbackUrl("/propfirm/rules", "error", err instanceof Error ? err.message : "Could not submit trading rules."));
   }
+  redirect(feedbackUrl("/propfirm/rules", "success", "Trading rules submitted for review."));
 }
 
 export async function metricChangesAction(formData: FormData): Promise<void> {
   try {
     await submitMetricChangesAction({ status: "idle", message: null }, formData);
-    redirect(feedbackUrl("/propfirm/statistics", "success", "Statistic submitted as Firm-reported, awaiting review."));
   } catch (err) {
     redirect(feedbackUrl("/propfirm/statistics", "error", err instanceof Error ? err.message : "Could not submit statistic."));
   }
+  redirect(feedbackUrl("/propfirm/statistics", "success", "Statistic submitted as Firm-reported, awaiting review."));
 }
 
 export async function payoutReportAction(formData: FormData): Promise<void> {
   try {
     await submitPayoutReportAction({ status: "idle", message: null }, formData);
-    redirect(feedbackUrl("/propfirm/payouts", "success", "Payout report submitted for review."));
   } catch (err) {
     redirect(feedbackUrl("/propfirm/payouts", "error", err instanceof Error ? err.message : "Could not submit payout report."));
   }
+  redirect(feedbackUrl("/propfirm/payouts", "success", "Payout report submitted for review."));
 }

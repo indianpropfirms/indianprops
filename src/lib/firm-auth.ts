@@ -156,7 +156,10 @@ export async function destroyFirmSession(): Promise<void> {
       hashToken(token),
     ]);
   }
-  cookieStore.delete(FIRM_SESSION_COOKIE);
+  cookieStore.delete({
+    name: FIRM_SESSION_COOKIE,
+    path: "/propfirm",
+  });
 }
 
 export async function recordLoginAttempt(input: {

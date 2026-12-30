@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireFirmDashboardSession, type FirmSession } from "@/lib/firm-auth";
 import { queryDb } from "@/lib/db";
 import {
@@ -820,58 +821,81 @@ export async function submitPayoutReportAction(
 
 // ---------- Direct form-action wrappers (accept FormData only) ----------
 
+function feedbackUrl(path: string, status: "success" | "error", message: string): string {
+  const params = new URLSearchParams();
+  params.set("portal_status", status);
+  params.set("portal_message", message);
+  return `${path}?${params.toString()}`;
+}
+
 export async function profileChangesAction(formData: FormData): Promise<void> {
-  await submitProfileChangesAction(
-    { status: "idle", message: null },
-    formData
-  );
+  try {
+    await submitProfileChangesAction({ status: "idle", message: null }, formData);
+    redirect(feedbackUrl("/propfirm/profile", "success", "Profile changes submitted for IndianProps review."));
+  } catch (err) {
+    redirect(feedbackUrl("/propfirm/profile", "error", err instanceof Error ? err.message : "Could not submit profile changes."));
+  }
 }
 
 export async function contactChangesAction(formData: FormData): Promise<void> {
-  await submitContactChangesAction(
-    { status: "idle", message: null },
-    formData
-  );
+  try {
+    await submitContactChangesAction({ status: "idle", message: null }, formData);
+    redirect(feedbackUrl("/propfirm/profile", "success", "Contact changes submitted for review."));
+  } catch (err) {
+    redirect(feedbackUrl("/propfirm/profile", "error", err instanceof Error ? err.message : "Could not submit contact changes."));
+  }
 }
 
 export async function programmeChangesAction(formData: FormData): Promise<void> {
-  await submitProgrammeChangesAction(
-    { status: "idle", message: null },
-    formData
-  );
+  try {
+    await submitProgrammeChangesAction({ status: "idle", message: null }, formData);
+    redirect(feedbackUrl("/propfirm/programmes", "success", "Programme change submitted for review."));
+  } catch (err) {
+    redirect(feedbackUrl("/propfirm/programmes", "error", err instanceof Error ? err.message : "Could not submit programme changes."));
+  }
 }
 
 export async function offerChangesAction(formData: FormData): Promise<void> {
-  await submitOfferChangesAction(
-    { status: "idle", message: null },
-    formData
-  );
+  try {
+    await submitOfferChangesAction({ status: "idle", message: null }, formData);
+    redirect(feedbackUrl("/propfirm/pricing", "success", "Pricing change submitted for IndianProps review."));
+  } catch (err) {
+    redirect(feedbackUrl("/propfirm/pricing", "error", err instanceof Error ? err.message : "Could not submit pricing changes."));
+  }
 }
 
 export async function phaseChangesAction(formData: FormData): Promise<void> {
-  await submitPhaseChangesAction(
-    { status: "idle", message: null },
-    formData
-  );
+  try {
+    await submitPhaseChangesAction({ status: "idle", message: null }, formData);
+    redirect(feedbackUrl("/propfirm/programmes", "success", "Challenge phase submitted for review."));
+  } catch (err) {
+    redirect(feedbackUrl("/propfirm/programmes", "error", err instanceof Error ? err.message : "Could not submit phase changes."));
+  }
 }
 
 export async function rulesChangesAction(formData: FormData): Promise<void> {
-  await submitRulesChangesAction(
-    { status: "idle", message: null },
-    formData
-  );
+  try {
+    await submitRulesChangesAction({ status: "idle", message: null }, formData);
+    redirect(feedbackUrl("/propfirm/rules", "success", "Trading rules submitted for review."));
+  } catch (err) {
+    redirect(feedbackUrl("/propfirm/rules", "error", err instanceof Error ? err.message : "Could not submit trading rules."));
+  }
 }
 
 export async function metricChangesAction(formData: FormData): Promise<void> {
-  await submitMetricChangesAction(
-    { status: "idle", message: null },
-    formData
-  );
+  try {
+    await submitMetricChangesAction({ status: "idle", message: null }, formData);
+    redirect(feedbackUrl("/propfirm/statistics", "success", "Statistic submitted as Firm-reported, awaiting review."));
+  } catch (err) {
+    redirect(feedbackUrl("/propfirm/statistics", "error", err instanceof Error ? err.message : "Could not submit statistic."));
+  }
 }
 
 export async function payoutReportAction(formData: FormData): Promise<void> {
-  await submitPayoutReportAction(
-    { status: "idle", message: null },
-    formData
-  );
+  try {
+    await submitPayoutReportAction({ status: "idle", message: null }, formData);
+    redirect(feedbackUrl("/propfirm/payouts", "success", "Payout report submitted for review."));
+  } catch (err) {
+    redirect(feedbackUrl("/propfirm/payouts", "error", err instanceof Error ? err.message : "Could not submit payout report."));
+  }
 }

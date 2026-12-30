@@ -4,6 +4,7 @@ import Link from "next/link";
 import { PortalShell } from "@/components/propfirm/portal-shell";
 import { requireFirmDashboardSession } from "@/lib/firm-auth";
 import { getFirmProfileData } from "@/lib/propfirm-data";
+import { getFirmChangeRequests } from "@/lib/propfirm-data";
 import {
   profileChangesAction,
   contactChangesAction,
@@ -19,9 +20,6 @@ import {
   Globe,
   UserCircle,
 } from "lucide-react";
-import {
-  submitContactChangesAction,
-} from "@/app/propfirm/management-actions";
 
 export const metadata: Metadata = {
   title: "Firm Profile | IndianProps Firm Portal",
@@ -30,11 +28,40 @@ export const metadata: Metadata = {
 
 export const instant = false;
 
-export default async function FirmProfilePage() {
+type SearchParams = Promise<{ portal_status?: string; portal_message?: string }>;
+
+function FeedbackBanner({ status, message }: { status: string; message: string }) {
+  const isError = status === "error";
+  return (
+    <div
+      className={`rounded-lg border p-3 text-xs ${
+        isError
+          ? "border-red-100 bg-red-50 text-red-900"
+          : "border-emerald-100 bg-emerald-50 text-emerald-900"
+      }`}
+    >
+      {message}
+    </div>
+  );
+}
+
+export default async function FirmProfilePage({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
   await connection();
   const session = await requireFirmDashboardSession();
+  const sp = await searchParams;
   const { company, contacts } = await getFirmProfileData(
     session.companyId
+  );
+  const pending = await getFirmChangeRequests(session.companyId);
+  const pendingProfile = pending.filter(
+    (r) => r.entity_type === "company" && r.status === "Pending"
+  );
+  const pendingContacts = pending.filter(
+    (r) => r.entity_type === "company_contact" && r.status === "Pending"
   );
 
   return (
@@ -57,6 +84,13 @@ export default async function FirmProfilePage() {
             View public profile
           </Link>
         </div>
+
+        {(sp.portal_status || sp.portal_message) && (
+          <FeedbackBanner
+            status={sp.portal_status ?? "success"}
+            message={sp.portal_message ?? ""}
+          />
+        )}
 
         <form action={profileChangesAction} className="space-y-6">
           <Card>
@@ -325,6 +359,51 @@ export default async function FirmProfilePage() {
             </form>
           </div>
         </Card>
+
+        {(pendingProfile.length > 0 || pendingContacts.length > 0) && (
+          <Card className="mt-6 border-slate-200 bg-white">
+            <div className="p-4 border-b border-slate-50">
+              <h2 className="text-sm font-semibold text-slate-900">
+                Your pending profile submissions
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                These changes await IndianProps approval before going public.
+              </p>
+            </div>
+            <div className="p-4">
+              {pendingProfile.length > 0 && (
+                <div className="mb-4">
+                  <h3 className="text-xs font-semibold text-slate-700 mb-2">
+                    Profile changes
+                  </h3>
+                  <ul className="text-xs text-slate-600 space-y-1 list-disc pl-4">
+                    {pendingProfile.map((r) => (
+                      <li key={r.id}>
+                        {r.action} &middot;{" "}
+                        {new Date(r.created_at).toLocaleString("en-IN")}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {pendingContacts.length > 0 && (
+                <div>
+                  <h3 className="text-xs font-semibold text-slate-700 mb-2">
+                    Contact changes
+                  </h3>
+                  <ul className="text-xs text-slate-600 space-y-1 list-disc pl-4">
+                    {pendingContacts.map((r) => (
+                      <li key={r.id}>
+                        {r.action} &middot;{" "}
+                        {new Date(r.created_at).toLocaleString("en-IN")}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </Card>
+        )}
       </div>
     </PortalShell>
   );

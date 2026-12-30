@@ -4,16 +4,12 @@ import Link from "next/link";
 import { PortalShell } from "@/components/propfirm/portal-shell";
 import { requireFirmDashboardSession } from "@/lib/firm-auth";
 import { getFirmProgrammesData } from "@/lib/propfirm-data";
+import { getFirmChangeRequests } from "@/lib/propfirm-data";
 import { programmeChangesAction } from "@/app/propfirm/management-actions";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Layers,
-  Edit3,
-  Plus,
-  Clock,
-} from "lucide-react";
+import { Layers, Edit3, Plus, Clock } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Trading Programmes | IndianProps Firm Portal",
@@ -21,6 +17,8 @@ export const metadata: Metadata = {
 };
 
 export const instant = false;
+
+type SearchParams = Promise<{ portal_status?: string; portal_message?: string }>;
 
 const PROGRAMME_TYPES = [
   "1-Step",
@@ -34,6 +32,21 @@ const PROGRAMME_TYPES = [
   "Research Programme",
   "Other",
 ];
+
+function FeedbackBanner({ status, message }: { status: string; message: string }) {
+  const isError = status === "error";
+  return (
+    <div
+      className={`rounded-lg border p-3 text-xs ${
+        isError
+          ? "border-red-100 bg-red-50 text-red-900"
+          : "border-emerald-100 bg-emerald-50 text-emerald-900"
+      }`}
+    >
+      {message}
+    </div>
+  );
+}
 
 function StatusBadge({ active }: { active: boolean }) {
   return (
@@ -57,10 +70,19 @@ function TypeBadge({ type }: { type: string }) {
   );
 }
 
-export default async function FirmProgrammesPage() {
+export default async function FirmProgrammesPage({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
   await connection();
   const session = await requireFirmDashboardSession();
+  const sp = await searchParams;
   const programmes = await getFirmProgrammesData(session.companyId);
+  const pending = await getFirmChangeRequests(session.companyId);
+  const pendingProgrammes = pending.filter(
+    (r) => r.entity_type === "programme" && r.status === "Pending"
+  );
 
   return (
     <PortalShell session={session}>
@@ -83,6 +105,13 @@ export default async function FirmProgrammesPage() {
             Manage pricing &amp; challenges
           </Link>
         </div>
+
+        {(sp.portal_status || sp.portal_message) && (
+          <FeedbackBanner
+            status={sp.portal_status ?? "success"}
+            message={sp.portal_message ?? ""}
+          />
+        )}
 
         <div className="space-y-6">
           {programmes.length === 0 ? (
@@ -337,6 +366,70 @@ export default async function FirmProgrammesPage() {
             </div>
           </Card>
         </div>
+
+        {pendingProgrammes.length > 0 && (
+          <Card className="mt-6 border-slate-200 bg-white">
+            <div className="p-4 border-b border-slate-50">
+              <h2 className="text-sm font-semibold text-slate-900">
+                Your pending programme submissions
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                These changes await IndianProps approval before going public.
+              </p>
+            </div>
+            <div className="p-4">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-100">
+                      <th className="pb-3 px-4 text-xs font-medium text-slate-500">
+                        Programme name
+                      </th>
+                      <th className="pb-3 px-4 text-xs font-medium text-slate-500">
+                        Type
+                      </th>
+                      <th className="pb-3 px-4 text-xs font-medium text-slate-500">
+                        Action
+                      </th>
+                      <th className="pb-3 px-4 text-xs font-medium text-slate-500">
+                        Submitted
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {pendingProgrammes.map((r) => {
+                      const payload = r.payload as Record<string, unknown>;
+                      const progName =
+                        typeof payload.programme_name === "string"
+                          ? payload.programme_name
+                          : null;
+                      const progType =
+                        typeof payload.programme_type === "string"
+                          ? payload.programme_type
+                          : null;
+                      return (
+                        <tr key={r.id}>
+                          <td className="py-3 px-4 font-medium text-slate-900 text-xs">
+                            {progName ?? "—"}
+                          </td>
+                          <td className="py-3 px-4 text-slate-700 text-xs">
+                            {progType ?? "—"}
+                          </td>
+                          <td className="py-3 px-4 text-slate-700 text-xs">
+                            {r.action}
+                          </td>
+                          <td className="py-3 px-4 text-slate-500 text-xs">
+                            {new Date(r.created_at).toLocaleString("en-IN")}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </Card>
+        )}
       </div>
     </PortalShell>
   );

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { getBackend } from "@/lib/backend-client";
+import { createServerAuth } from "@aws-amplifygen3/auth-js/server";
 import { getUserProfileByGoogleSub } from "@/lib/reviews-queries";
 import { getReviewsByUser, getPayoutProofsByUser } from "@/lib/reviews-queries";
 import { ReviewCard } from "@/components/reviews/review-card";
@@ -15,26 +15,51 @@ export const metadata: Metadata = {
 
 export const instant = false;
 
+async function getReviewsSession(): Promise<{
+  authorized: true;
+  user: { id: string; email: string; name?: string | null };
+} | {
+  authorized: false;
+  reason: "unauthenticated" | "not_configured";
+  user: null;
+}> {
+  const backendUrl = process.env.AMPLIFY_BACKEND_URL;
+  const publishableKey = process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY;
+
+  if (!backendUrl || !publishableKey) {
+    return { authorized: false, reason: "not_configured", user: null };
+  }
+
+  const cookieStore = await cookies();
+  const auth = createServerAuth({
+    baseUrl: `${backendUrl}/auth`,
+    publishableKey,
+    cookies: cookieStore,
+  });
+
+  const { data } = await auth.getUser();
+  const user = data?.user;
+  if (!user) {
+    return { authorized: false, reason: "unauthenticated", user: null };
+  }
+
+  return {
+    authorized: true,
+    user: {
+      id: user.id,
+      email: user.email ?? "",
+      name: user.name,
+    },
+  };
+}
+
 export default async function ReviewsPage() {
   // Force dynamic rendering so auth is checked per-request
   await cookies();
 
-  let sessionUser: { id: string; name?: string; email?: string } | null = null;
+  const session = await getReviewsSession();
 
-  if (
-    process.env.AMPLIFY_BACKEND_URL &&
-    process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY
-  ) {
-    try {
-      const backend = getBackend();
-      const { data } = await backend.auth.getSession();
-      sessionUser = data.session?.user ?? null;
-    } catch {
-      // Backend not available or session error
-    }
-  }
-
-  if (!sessionUser) {
+  if (!session.authorized) {
     return (
       <div className="bg-slate-50 py-20 min-h-screen">
         <div className="mx-auto max-w-2xl px-4 sm:px-6 lg:px-8 text-center">
@@ -60,7 +85,7 @@ export default async function ReviewsPage() {
     );
   }
 
-  const profile = await getUserProfileByGoogleSub(sessionUser.id);
+  const profile = await getUserProfileByGoogleSub(session.user.id);
   if (!profile) {
     redirect("/");
   }

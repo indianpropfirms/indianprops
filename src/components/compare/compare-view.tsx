@@ -644,7 +644,7 @@ export function CompareView({ dataset }: { dataset: CompareDataset }) {
             <strong className="font-semibold text-slate-700">
               Not disclosed
             </strong>{" "}
-            = rule not published in sourced records · Last checked:{" "}
+            = rule not published by the provider · Last checked:{" "}
             {formatDateValue(
               dataset.companies
                 .map((c) => c.last_verified_at)

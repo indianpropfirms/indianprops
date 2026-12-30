@@ -3,7 +3,6 @@ import { connection } from "next/server";
 import { PortalShell } from "@/components/propfirm/portal-shell";
 import { requireFirmDashboardSession } from "@/lib/firm-auth";
 import { getFirmProgrammesData } from "@/lib/propfirm-data";
-import { getFirmChangeRequests } from "@/lib/propfirm-data";
 import { rulesChangesAction } from "@/app/propfirm/management-actions";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -65,10 +64,6 @@ export default async function FirmRulesPage({
   const session = await requireFirmDashboardSession();
   const sp = await searchParams;
   const programmes = await getFirmProgrammesData(session.companyId);
-  const pending = await getFirmChangeRequests(session.companyId);
-  const pendingRules = pending.filter(
-    (r) => r.entity_type === "programme_rules" && r.status === "Pending"
-  );
 
   return (
     <PortalShell session={session}>
@@ -80,7 +75,8 @@ export default async function FirmRulesPage({
             </h1>
             <p className="mt-1 text-sm text-slate-600">
               Manage drawdown, profit targets, trading day requirements and
-              policy rules for each programme.
+              policy rules for each programme. Changes are published
+              immediately.
             </p>
           </div>
         </div>
@@ -341,53 +337,6 @@ export default async function FirmRulesPage({
               </div>
             </Card>
           ))
-        )}
-
-        {pendingRules.length > 0 && (
-          <Card className="mt-6 border-slate-200 bg-white">
-            <div className="p-4 border-b border-slate-50">
-              <h2 className="text-sm font-semibold text-slate-900">
-                Your pending rules submissions
-              </h2>
-              <p className="mt-1 text-xs text-slate-500">
-                These changes await IndianProps approval before going public.
-              </p>
-            </div>
-            <div className="p-4">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-100">
-                      <th className="pb-3 px-4 text-xs font-medium text-slate-500">
-                        Programme
-                      </th>
-                      <th className="pb-3 px-4 text-xs font-medium text-slate-500">
-                        Submitted
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {pendingRules.map((r) => {
-                      const payload = r.payload as Record<string, unknown>;
-                      const prog = programmes.find(
-                        (p) => p.id === payload.programme_id
-                      );
-                      return (
-                        <tr key={r.id}>
-                          <td className="py-3 px-4 font-medium text-slate-900 text-xs">
-                            {prog?.programme_name ?? "—"}
-                          </td>
-                          <td className="py-3 px-4 text-slate-500 text-xs">
-                            {new Date(r.created_at).toLocaleString("en-IN")}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </Card>
         )}
       </div>
     </PortalShell>

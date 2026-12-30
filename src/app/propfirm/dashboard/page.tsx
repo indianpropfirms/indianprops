@@ -8,7 +8,6 @@ import {
   ClipboardList,
   Gauge,
   Layers,
-  PieChart,
   Ruler,
   Users,
 } from "lucide-react";
@@ -71,12 +70,6 @@ export default async function FirmDashboardPage() {
       icon: Gauge,
       href: "/propfirm/profile",
     },
-    {
-      label: "Pending changes awaiting approval",
-      value: stats.pendingChanges,
-      icon: PieChart,
-      href: "/propfirm/settings",
-    },
   ];
 
   return (
@@ -92,8 +85,8 @@ export default async function FirmDashboardPage() {
                 Welcome, {session.firmName}
               </h2>
               <p className="mt-1 text-sm text-slate-600">
-                Review your live presence, submit updates, and track approvals.
-                All public changes are reviewed by IndianProps before publishing.
+                Manage your firm&apos;s public listing. Changes you make here
+                are published to your public profile immediately.
               </p>
             </div>
             <Link
@@ -132,8 +125,9 @@ export default async function FirmDashboardPage() {
               Manage your listing
             </h3>
             <p className="mt-1 text-xs text-slate-500">
-              Updates are saved as submissions and reviewed before appearing on
-              your public profile.
+              Update your profile, programmes, pricing, trading rules, and
+              business statistics. All changes publish to your public profile
+              immediately.
             </p>
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               {[
@@ -158,16 +152,12 @@ export default async function FirmDashboardPage() {
 
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h3 className="text-base font-semibold text-slate-900">
-              Submission status
+              Quick summary
             </h3>
             <p className="mt-1 text-xs text-slate-500">
-              Live overview of what is awaiting IndianProps review.
+              Live figures from your firm&apos;s submitted data.
             </p>
             <dl className="mt-4 space-y-3 text-sm">
-              <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-3">
-                <dt className="text-slate-600">Profile / programme changes pending</dt>
-                <dd className="font-semibold text-slate-900">{stats.pendingChanges}</dd>
-              </div>
               <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-3">
                 <dt className="text-slate-600">Payout reports awaiting public approval</dt>
                 <dd className="font-semibold text-slate-900">
@@ -179,10 +169,6 @@ export default async function FirmDashboardPage() {
                 <dd className="font-semibold text-slate-900">{stats.activeCoupons}</dd>
               </div>
             </dl>
-            <p className="mt-4 text-xs text-slate-500">
-              Your existing published information remains visible while new
-              submissions are reviewed.
-            </p>
           </div>
         </div>
       </div>

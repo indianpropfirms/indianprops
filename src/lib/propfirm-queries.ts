@@ -9,7 +9,6 @@ export type FirmDashboardStats = {
   totalPayoutAmount: string | null;
   latestPayoutDate: string | null;
   profileCompletion: number;
-  pendingChanges: number;
   pendingPayoutApprovals: number;
   activeCoupons: number;
 };
@@ -20,7 +19,7 @@ export type FirmDashboardStats = {
 export async function getFirmDashboardStats(
   companyId: string
 ): Promise<FirmDashboardStats> {
-  const [counts, metricRows, pendingRows, payoutRows, profileRows] =
+  const [counts, metricRows, payoutRows, profileRows] =
     await Promise.all([
       queryDb<{
         programme_count: number;
@@ -47,12 +46,6 @@ export async function getFirmDashboardStats(
              'registered_users', 'total_payouts', 'total_payout_amount',
              'latest_payout_date'
            )`,
-        [companyId]
-      ),
-      queryDb<{ pending: number }>(
-        `select count(*)::int as pending
-         from public.firm_change_requests
-         where company_id = $1 and status = 'Pending'`,
         [companyId]
       ),
       queryDb<{ pending: number; latest_date: string | null }>(
@@ -136,7 +129,6 @@ export async function getFirmDashboardStats(
       : null,
     latestPayoutDate: payoutRows[0]?.latest_date ?? null,
     profileCompletion: Math.round((filled / total) * 100),
-    pendingChanges: pendingRows[0]?.pending ?? 0,
     pendingPayoutApprovals: payoutRows[0]?.pending ?? 0,
     activeCoupons: counts[0]?.active_coupons ?? 0,
   };

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { PortalShell } from "@/components/propfirm/portal-shell";
 import { requireFirmDashboardSession } from "@/lib/firm-auth";
 import { getFirmProfileData } from "@/lib/propfirm-data";
-import { getFirmChangeRequests } from "@/lib/propfirm-data";
 import {
   profileChangesAction,
   contactChangesAction,
@@ -56,13 +55,6 @@ export default async function FirmProfilePage({
   const { company, contacts } = await getFirmProfileData(
     session.companyId
   );
-  const pending = await getFirmChangeRequests(session.companyId);
-  const pendingProfile = pending.filter(
-    (r) => r.entity_type === "company" && r.status === "Pending"
-  );
-  const pendingContacts = pending.filter(
-    (r) => r.entity_type === "company_contact" && r.status === "Pending"
-  );
 
   return (
     <PortalShell session={session}>
@@ -71,9 +63,9 @@ export default async function FirmProfilePage({
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Firm Profile</h1>
             <p className="mt-1 text-sm text-slate-600">
-              Update your firm&apos;s public listing information. Submitted
-              changes are reviewed by IndianProps before publishing. Leave a
-              field blank to keep its current value.
+              Update your firm&apos;s public listing information. Changes are
+              published to your public profile immediately. Leave a field
+              blank to keep its current value.
             </p>
           </div>
           <Link
@@ -359,51 +351,6 @@ export default async function FirmProfilePage({
             </form>
           </div>
         </Card>
-
-        {(pendingProfile.length > 0 || pendingContacts.length > 0) && (
-          <Card className="mt-6 border-slate-200 bg-white">
-            <div className="p-4 border-b border-slate-50">
-              <h2 className="text-sm font-semibold text-slate-900">
-                Your pending profile submissions
-              </h2>
-              <p className="mt-1 text-xs text-slate-500">
-                These changes await IndianProps approval before going public.
-              </p>
-            </div>
-            <div className="p-4">
-              {pendingProfile.length > 0 && (
-                <div className="mb-4">
-                  <h3 className="text-xs font-semibold text-slate-700 mb-2">
-                    Profile changes
-                  </h3>
-                  <ul className="text-xs text-slate-600 space-y-1 list-disc pl-4">
-                    {pendingProfile.map((r) => (
-                      <li key={r.id}>
-                        {r.action} &middot;{" "}
-                        {new Date(r.created_at).toLocaleString("en-IN")}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {pendingContacts.length > 0 && (
-                <div>
-                  <h3 className="text-xs font-semibold text-slate-700 mb-2">
-                    Contact changes
-                  </h3>
-                  <ul className="text-xs text-slate-600 space-y-1 list-disc pl-4">
-                    {pendingContacts.map((r) => (
-                      <li key={r.id}>
-                        {r.action} &middot;{" "}
-                        {new Date(r.created_at).toLocaleString("en-IN")}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </Card>
-        )}
       </div>
     </PortalShell>
   );

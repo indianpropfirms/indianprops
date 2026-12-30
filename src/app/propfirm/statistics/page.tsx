@@ -3,7 +3,6 @@ import { connection } from "next/server";
 import { PortalShell } from "@/components/propfirm/portal-shell";
 import { requireFirmDashboardSession } from "@/lib/firm-auth";
 import { getFirmMetricsData } from "@/lib/propfirm-data";
-import { getFirmChangeRequests } from "@/lib/propfirm-data";
 import { metricChangesAction } from "@/app/propfirm/management-actions";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -44,10 +43,6 @@ export default async function FirmStatisticsPage({
   const session = await requireFirmDashboardSession();
   const sp = await searchParams;
   const metrics = await getFirmMetricsData(session.companyId);
-  const pending = await getFirmChangeRequests(session.companyId);
-  const pendingMetrics = pending.filter(
-    (r) => r.entity_type === "company_metric" && r.status === "Pending"
-  );
 
   return (
     <PortalShell session={session}>
@@ -59,8 +54,8 @@ export default async function FirmStatisticsPage({
             </h1>
             <p className="mt-1 text-sm text-slate-600">
               Submit or update your firm&apos;s reported statistics. All
-              submissions are labelled Firm-reported until independently
-              verified.
+              submissions are labelled Firm-reported and appear on your public
+              profile immediately.
             </p>
           </div>
         </div>
@@ -219,60 +214,6 @@ export default async function FirmStatisticsPage({
           </div>
         </Card>
 
-        {pendingMetrics.length > 0 && (
-          <Card className="mt-6 border-slate-200 bg-white">
-            <div className="p-4 border-b border-slate-50">
-              <h2 className="text-sm font-semibold text-slate-900">
-                Your pending statistic submissions
-              </h2>
-              <p className="mt-1 text-xs text-slate-500">
-                These changes await IndianProps approval before going public.
-              </p>
-            </div>
-            <div className="p-4">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-100">
-                      <th className="pb-3 px-4 text-xs font-medium text-slate-500">
-                        Statistic
-                      </th>
-                      <th className="pb-3 px-4 text-xs font-medium text-slate-500">
-                        Value
-                      </th>
-                      <th className="pb-3 px-4 text-xs font-medium text-slate-500">
-                        Submitted
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {pendingMetrics.map((r) => {
-                      const payload = r.payload as Record<string, unknown>;
-                      return (
-                        <tr key={r.id}>
-                          <td className="py-3 px-4 font-medium text-slate-900 text-xs">
-                            {typeof payload.metric_name === "string"
-                              ? payload.metric_name
-                              : "—"}
-                          </td>
-                          <td className="py-3 px-4 text-slate-700 text-xs">
-                            {typeof payload.metric_value === "string"
-                              ? payload.metric_value
-                              : "—"}
-                          </td>
-                          <td className="py-3 px-4 text-slate-500 text-xs">
-                            {new Date(r.created_at).toLocaleString("en-IN")}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </Card>
-        )}
-
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
           <h3 className="text-xs font-semibold text-slate-700 mb-2">
             How statistics are used
@@ -283,16 +224,8 @@ export default async function FirmStatisticsPage({
               public profile until IndianProps independently verifies them.
             </li>
             <li>
-              Each submission creates a change request with the previous and
-              new value for review.
-            </li>
-            <li>
-              Only approved statistics become visible on your public firm
-              profile.
-            </li>
-            <li>
-              Do not submit fabricated numbers &mdash; all figures must come
-              from your own records.
+              All figures must come from your own records. Do not submit
+              fabricated numbers.
             </li>
           </ul>
         </div>

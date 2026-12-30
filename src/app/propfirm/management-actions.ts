@@ -8,11 +8,9 @@ import { queryDb } from "@/lib/db";
 import {
   bool,
   int,
-  isUuid,
   num,
   safeUrl,
   str,
-  type EntityType,
 } from "@/lib/portal-validation";
 
 export type ManagementActionState = {
@@ -37,148 +35,40 @@ async function requireFirmActionSession(): Promise<FirmSession> {
   return session;
 }
 
-async function createChangeRequest(input: {
-  session: FirmSession;
-  entityType: EntityType;
-  entityId: string | null;
-  action: "create" | "update" | "delete";
-  payload: Record<string, unknown>;
-  previousValue?: Record<string, unknown> | null;
-  note?: string | null;
-}): Promise<void> {
-  await queryDb(
-    `insert into public.firm_change_requests
-       (company_id, submitted_by, entity_type, entity_id, action, payload,
-        previous_value, submitted_note)
-     values ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8)`,
-    [
-      input.session.companyId,
-      input.session.firmUserId,
-      input.entityType,
-      input.entityId,
-      input.action,
-      JSON.stringify(input.payload),
-      input.previousValue ? JSON.stringify(input.previousValue) : null,
-      input.note ?? null,
-    ]
-  );
+/**
+ * Records an audit entry for every firm-initiated change.
+ * No approval layer: changes apply directly to live tables.
+ */
+async function auditLog(
+  session: FirmSession,
+  action: string,
+  entityType: string,
+  entityId: string | null,
+  previousValue: Record<string, unknown> | null,
+  newValue: Record<string, unknown>
+): Promise<void> {
   await queryDb(
     `insert into public.firm_audit_logs
        (company_id, actor_type, actor_label, action, entity_type, entity_id,
         previous_value, new_value, status)
-     values ($1, 'firm_admin', $2, $3, $4, $5, $6::jsonb, $7::jsonb, 'Pending')`,
+     values ($1, 'firm_admin', $2, $3, $4, $5, $6::jsonb, $7::jsonb, 'Applied')`,
     [
-      input.session.companyId,
-      input.session.username,
-      `${input.action}_submitted`,
-      input.entityType,
-      input.entityId,
-      input.previousValue ? JSON.stringify(input.previousValue) : null,
-      JSON.stringify(input.payload),
+      session.companyId,
+      session.username,
+      action,
+      entityType,
+      entityId,
+      previousValue ? JSON.stringify(previousValue) : null,
+      JSON.stringify(newValue),
     ]
   );
-  revalidatePath("/propfirm/dashboard");
-  revalidatePath("/admin");
-}
-
-/**
- * Verifies that a referenced entity ID belongs to the authenticated firm.
- * Never trusts a company_id from form input.
- */
-async function assertOwnedEntity(
-  entityType: EntityType,
-  entityId: string | null | undefined,
-  companyId: string
-): Promise<void> {
-  if (!entityId) return;
-  if (!isUuid(entityId)) throw new Error("Invalid record reference.");
-
-  const ownershipQueries: Record<
-    EntityType,
-    { sql: string; table: string }
-  > = {
-    company: {
-      sql: `select 1 from public.companies where id = $1 and id = $2`,
-      table: "companies",
-    },
-    programme: {
-      sql: `select 1 from public.programmes where id = $1 and company_id = $2`,
-      table: "programmes",
-    },
-    account_offer: {
-      sql: `select 1 from public.account_offers o
-            join public.programmes p on p.id = o.programme_id
-            where o.id = $1 and p.company_id = $2`,
-      table: "account_offers",
-    },
-    challenge_phase: {
-      sql: `select 1 from public.challenge_phases ph
-            join public.programmes p on p.id = ph.programme_id
-            where ph.id = $1 and p.company_id = $2`,
-      table: "challenge_phases",
-    },
-    programme_rules: {
-      sql: `select 1 from public.programme_rules r
-            join public.programmes p on p.id = r.programme_id
-            where r.id = $1 and p.company_id = $2`,
-      table: "programme_rules",
-    },
-    company_metric: {
-      sql: `select 1 from public.company_metrics where id = $1 and company_id = $2`,
-      table: "company_metrics",
-    },
-    company_contact: {
-      sql: `select 1 from public.company_contacts where id = $1 and company_id = $2`,
-      table: "company_contacts",
-    },
-    payout_report: {
-      sql: `select 1 from public.firm_payout_reports where id = $1 and company_id = $2`,
-      table: "firm_payout_reports",
-    },
-  };
-
-  const rows = await queryDb(ownershipQueries[entityType].sql, [
-    entityId,
-    companyId,
-  ]);
-  if (rows.length === 0) {
-    throw new Error("This record does not belong to your firm.");
-  }
 }
 
 function successful(message: string): ManagementActionState {
   return { status: "success", message };
 }
 
-// ---------- Firm profile ----------
-
-const COMPANY_TEXT_FIELDS = [
-  "name",
-  "brand_name",
-  "legal_entity_name",
-  "company_description",
-  "official_website",
-  "logo_url",
-  "city",
-  "state",
-  "registered_address",
-  "cin",
-  "gstin",
-] as const;
-
-const DETAILS_TEXT_FIELDS = [
-  "short_description",
-  "operating_countries",
-  "payment_methods",
-  "supported_platforms",
-  "support_availability",
-  "restricted_countries",
-  "terms_url",
-  "refund_policy",
-  "general_faq",
-  "contact_email",
-  "contact_phone",
-] as const;
+// ---------- Firm profile (directly updates companies + firm_profile_details) ----------
 
 export async function submitProfileChangesAction(
   _prev: ManagementActionState,
@@ -186,11 +76,24 @@ export async function submitProfileChangesAction(
 ): Promise<ManagementActionState> {
   try {
     const session = await requireFirmActionSession();
+
     const companyPayload: Record<string, unknown> = {};
     const detailsPayload: Record<string, unknown> = {};
 
-    for (const field of COMPANY_TEXT_FIELDS) {
-      const val = str(formData.get(field), field === "company_description" ? 10000 : 500);
+    for (const field of [
+      "name",
+      "brand_name",
+      "legal_entity_name",
+      "company_description",
+      "official_website",
+      "logo_url",
+      "city",
+      "state",
+      "registered_address",
+      "cin",
+      "gstin",
+    ]) {
+      const val = str(formData.get(field), 500);
       if (val !== null) {
         companyPayload[field] =
           field === "official_website" || field === "logo_url"
@@ -207,14 +110,25 @@ export async function submitProfileChangesAction(
     const environment = str(formData.get("trading_environment"), 40);
     if (environment) companyPayload.trading_environment = environment;
 
-    for (const field of DETAILS_TEXT_FIELDS) {
+    for (const field of [
+      "short_description",
+      "operating_countries",
+      "payment_methods",
+      "supported_platforms",
+      "support_availability",
+      "restricted_countries",
+      "terms_url",
+      "refund_policy",
+      "general_faq",
+      "contact_email",
+      "contact_phone",
+    ]) {
       const val = str(
         formData.get(field),
         field === "general_faq" || field === "refund_policy" ? 10000 : 2000
       );
       if (val !== null) {
-        detailsPayload[field] =
-          field === "terms_url" ? (safeUrl(val) ?? val) : val;
+        detailsPayload[field] = field === "terms_url" ? (safeUrl(val) ?? val) : val;
       }
     }
     const minimumAge = int(formData.get("minimum_age"));
@@ -222,7 +136,6 @@ export async function submitProfileChangesAction(
       detailsPayload.minimum_age = minimumAge;
     }
 
-    // Only include uploaded social links if provided (never clear existing values with empty input)
     const socialRaw = str(formData.get("social_links_json"), 4000);
     if (socialRaw) {
       try {
@@ -250,31 +163,58 @@ export async function submitProfileChangesAction(
       }
     }
 
-    if (Object.keys(companyPayload).length === 0 && Object.keys(detailsPayload).length === 0) {
+    if (Object.keys(companyPayload).length > 0) {
+      const keys = Object.keys(companyPayload);
+      const sets = keys.map((k, i) => `${k} = $${i + 1}`).join(", ");
+      await queryDb(
+        `update public.companies set ${sets}, updated_at = now() where id = $${
+          keys.length + 1
+        }`,
+        [...Object.values(companyPayload), session.companyId]
+      );
+    }
+
+    if (Object.keys(detailsPayload).length > 0) {
+      const keys = Object.keys(detailsPayload);
+      const sets = keys.map((k, i) => `${k} = excluded.${k}`).join(", ");
+      await queryDb(
+        `insert into public.firm_profile_details (company_id, ${keys.join(", ")})
+         values ($${keys.length + 1}, ${keys.map((_, i) => `$${i + 1}`).join(", ")})
+         on conflict (company_id) do update set ${sets}, updated_at = now()`,
+        [...Object.values(detailsPayload), session.companyId]
+      );
+    }
+
+    if (
+      Object.keys(companyPayload).length === 0 &&
+      Object.keys(detailsPayload).length === 0
+    ) {
       return {
         status: "error",
         message: "No changes entered. Leave a field blank to keep its current value.",
       };
     }
 
-    await createChangeRequest({
+    await auditLog(
       session,
-      entityType: "company",
-      entityId: session.companyId,
-      action: "update",
-      payload: { company: companyPayload, details: detailsPayload },
-      note: str(formData.get("submitted_note"), 500),
-    });
-    return successful(
-      "Profile changes submitted for IndianProps review. Your current published information remains visible."
+      "profile_update",
+      "company",
+      session.companyId,
+      null,
+      { company: companyPayload, details: detailsPayload }
     );
+    revalidatePath("/propfirm/profile");
+    revalidatePath(`/firms/${session.slug}`);
+    return successful("Profile updated and published to your public page.");
   } catch (err) {
     return {
       status: "error",
-      message: err instanceof Error ? err.message : "Could not submit changes.",
+      message: err instanceof Error ? err.message : "Could not update profile.",
     };
   }
 }
+
+// ---------- Contacts (directly updates company_contacts) ----------
 
 export async function submitContactChangesAction(
   _prev: ManagementActionState,
@@ -283,25 +223,28 @@ export async function submitContactChangesAction(
   try {
     const session = await requireFirmActionSession();
     const contactId = str(formData.get("contact_id"), 50);
-    await assertOwnedEntity("company_contact", contactId, session.companyId);
     const action = formData.get("delete") === "true" ? "delete" : "upsert";
 
     if (action === "delete") {
       if (!contactId) throw new Error("Select a contact to remove.");
-      const existing = await queryDb<Record<string, unknown>>(
-        `select contact_type, contact_value, label from public.company_contacts
-         where id = $1 and company_id = $2`,
+      const previous = await queryDb<Record<string, unknown>>(
+        `select * from public.company_contacts where id = $1 and company_id = $2`,
         [contactId, session.companyId]
       );
-      await createChangeRequest({
+      await queryDb(
+        `delete from public.company_contacts where id = $1 and company_id = $2`,
+        [contactId, session.companyId]
+      );
+      await auditLog(
         session,
-        entityType: "company_contact",
-        entityId: contactId,
-        action: "delete",
-        payload: {},
-        previousValue: existing[0] ?? null,
-      });
-      return successful("Contact removal submitted for review.");
+        "contact_delete",
+        "company_contact",
+        contactId,
+        previous[0] ?? null,
+        {}
+      );
+      revalidatePath("/propfirm/profile");
+      return successful("Contact removed.");
     }
 
     const contactType = str(formData.get("contact_type"), 40);
@@ -309,29 +252,69 @@ export async function submitContactChangesAction(
     if (!contactType || !contactValue) {
       throw new Error("Contact type and value are required.");
     }
-    const payload = {
-      contact_type: contactType,
-      contact_value: contactValue,
-      label: str(formData.get("label"), 120),
-      source_url: safeUrl(str(formData.get("source_url"), 500)),
-    };
-    await createChangeRequest({
+
+    const previous = contactId
+      ? (
+          await queryDb<Record<string, unknown>>(
+            `select * from public.company_contacts where id = $1 and company_id = $2`,
+            [contactId, session.companyId]
+          )
+        )[0] ?? null
+      : null;
+
+    if (contactId) {
+      await queryDb(
+        `update public.company_contacts
+         set contact_type = $1, contact_value = $2, label = $3, source_url = $4
+         where id = $5 and company_id = $6`,
+        [
+          contactType,
+          contactValue,
+          str(formData.get("label"), 120),
+          safeUrl(str(formData.get("source_url"), 500)),
+          contactId,
+          session.companyId,
+        ]
+      );
+    } else {
+      await queryDb(
+        `insert into public.company_contacts
+           (company_id, contact_type, contact_value, label, source_url)
+         values ($1, $2, $3, $4, $5)`,
+        [
+          session.companyId,
+          contactType,
+          contactValue,
+          str(formData.get("label"), 120),
+          safeUrl(str(formData.get("source_url"), 500)),
+        ]
+      );
+    }
+
+    await auditLog(
       session,
-      entityType: "company_contact",
-      entityId: contactId || null,
-      action: contactId ? "update" : "create",
-      payload,
-    });
-    return successful("Contact submitted for review.");
+      `contact_${action}`,
+      "company_contact",
+      contactId ?? null,
+      previous,
+      {
+        contact_type: contactType,
+        contact_value: contactValue,
+        label: str(formData.get("label"), 120),
+        source_url: safeUrl(str(formData.get("source_url"), 500)),
+      }
+    );
+    revalidatePath("/propfirm/profile");
+    return successful("Contact saved.");
   } catch (err) {
     return {
       status: "error",
-      message: err instanceof Error ? err.message : "Could not submit contact.",
+      message: err instanceof Error ? err.message : "Could not save contact.",
     };
   }
 }
 
-// ---------- Programmes, pricing/challenges, phases and rules ----------
+// ---------- Programmes (directly updates programmes) ----------
 
 export async function submitProgrammeChangesAction(
   _prev: ManagementActionState,
@@ -340,7 +323,6 @@ export async function submitProgrammeChangesAction(
   try {
     const session = await requireFirmActionSession();
     const programmeId = str(formData.get("programme_id"), 50);
-    await assertOwnedEntity("programme", programmeId, session.companyId);
     const action =
       formData.get("delete") === "true"
         ? "delete"
@@ -354,22 +336,36 @@ export async function submitProgrammeChangesAction(
         `select * from public.programmes where id = $1 and company_id = $2`,
         [programmeId, session.companyId]
       );
-      await createChangeRequest({
+      await queryDb(
+        `delete from public.programmes where id = $1 and company_id = $2`,
+        [programmeId, session.companyId]
+      );
+      await auditLog(
         session,
-        entityType: "programme",
-        entityId: programmeId,
-        action: "delete",
-        payload: {},
-        previousValue: previous[0] ?? null,
-      });
-      return successful("Programme removal submitted for review.");
+        "programme_delete",
+        "programme",
+        programmeId,
+        previous[0] ?? null,
+        {}
+      );
+      revalidatePath("/propfirm/programmes");
+      return successful("Programme removed.");
     }
 
+    const previous = programmeId
+      ? (
+          await queryDb<Record<string, unknown>>(
+            `select * from public.programmes where id = $1 and company_id = $2`,
+            [programmeId, session.companyId]
+          )
+        )[0] ?? null
+      : null;
+
     const payload: Record<string, unknown> = {};
-    const name = str(formData.get("programme_name"), 150);
-    const ptype = str(formData.get("programme_type"), 60);
-    const slug = str(formData.get("programme_slug"), 120);
     if (action === "create") {
+      const name = str(formData.get("programme_name"), 150);
+      const ptype = str(formData.get("programme_type"), 60);
+      const slug = str(formData.get("programme_slug"), 120);
       if (!name || !ptype || !slug) {
         throw new Error("Programme name, type and slug are required.");
       }
@@ -385,6 +381,29 @@ export async function submitProgrammeChangesAction(
       payload.refundable_fee = bool(formData.get("refundable_fee"));
       payload.active = bool(formData.get("active")) ?? true;
       payload.source_url = safeUrl(str(formData.get("source_url"), 500));
+
+      await queryDb(
+        `insert into public.programmes
+           (company_id, programme_name, programme_slug, programme_type,
+            description, evaluation_type, profit_share_min, profit_share_max,
+            payout_frequency, payout_method, refundable_fee, active, source_url)
+         values ($1, $2, $3, $4, $5, $6, $7::float8, $8::float8, $9, $10, $11, $12, $13)`,
+        [
+          session.companyId,
+          payload.programme_name,
+          payload.programme_slug,
+          payload.programme_type,
+          payload.description,
+          payload.evaluation_type,
+          payload.profit_share_min,
+          payload.profit_share_max,
+          payload.payout_frequency,
+          payload.payout_method,
+          payload.refundable_fee,
+          payload.active,
+          payload.source_url,
+        ]
+      );
     } else {
       for (const field of [
         "programme_name",
@@ -410,26 +429,41 @@ export async function submitProgrammeChangesAction(
       if (refundable !== null) payload.refundable_fee = refundable;
       const active = bool(formData.get("active"));
       if (active !== null) payload.active = active;
+
+      const keys = Object.keys(payload);
+      if (keys.length > 0) {
+        const sets = keys.map((k, i) => `${k} = $${i + 1}`).join(", ");
+        await queryDb(
+          `update public.programmes set ${sets}, updated_at = now() where id = $${
+            keys.length + 1
+          } and company_id = ${keys.length + 2}`,
+          [...Object.values(payload), programmeId, session.companyId]
+        );
+      }
     }
 
-    await createChangeRequest({
+    await auditLog(
       session,
-      entityType: "programme",
-      entityId: programmeId || null,
-      action,
-      payload,
-      note: str(formData.get("submitted_note"), 500),
-    });
+      `programme_${action}`,
+      "programme",
+      programmeId ?? null,
+      previous,
+      payload
+    );
+    revalidatePath("/propfirm/programmes");
+    revalidatePath("/propfirm/pricing");
     return successful(
-      `Programme ${action === "create" ? "creation" : "update"} submitted for review.`
+      `Programme ${action === "create" ? "created" : "updated"} and published.`
     );
   } catch (err) {
     return {
       status: "error",
-      message: err instanceof Error ? err.message : "Could not submit programme.",
+      message: err instanceof Error ? err.message : "Could not save programme.",
     };
   }
 }
+
+// ---------- Account offers / pricing (directly updates account_offers) ----------
 
 export async function submitOfferChangesAction(
   _prev: ManagementActionState,
@@ -440,8 +474,13 @@ export async function submitOfferChangesAction(
     const offerId = str(formData.get("offer_id"), 50);
     const programmeId = str(formData.get("programme_id"), 50);
     if (!programmeId) throw new Error("Select a programme.");
-    await assertOwnedEntity("programme", programmeId, session.companyId);
-    await assertOwnedEntity("account_offer", offerId, session.companyId);
+    // Verify programme belongs to this firm
+    const owned = await queryDb<{ id: string }>(
+      `select id from public.programmes where id = $1 and company_id = $2`,
+      [programmeId, session.companyId]
+    );
+    if (owned.length === 0) throw new Error("Programme not found for your firm.");
+
     const action =
       formData.get("delete") === "true"
         ? "delete"
@@ -457,16 +496,34 @@ export async function submitOfferChangesAction(
          where o.id = $1 and p.company_id = $2`,
         [offerId, session.companyId]
       );
-      await createChangeRequest({
+      await queryDb(
+        `delete from public.account_offers o
+         using public.programmes p
+         where o.id = $1 and o.programme_id = p.id and p.company_id = $2`,
+        [offerId, session.companyId]
+      );
+      await auditLog(
         session,
-        entityType: "account_offer",
-        entityId: offerId,
-        action: "delete",
-        payload: {},
-        previousValue: previous[0] ?? null,
-      });
-      return successful("Account size removal submitted for review.");
+        "offer_delete",
+        "account_offer",
+        offerId,
+        previous[0] ?? null,
+        {}
+      );
+      revalidatePath("/propfirm/pricing");
+      return successful("Account size removed.");
     }
+
+    const previous = offerId
+      ? (
+          await queryDb<Record<string, unknown>>(
+            `select o.* from public.account_offers o
+             join public.programmes p on p.id = o.programme_id
+             where o.id = $1 and p.company_id = $2`,
+            [offerId, session.companyId]
+          )
+        )[0] ?? null
+      : null;
 
     const payload: Record<string, unknown> = { programme_id: programmeId };
     const accountSize = num(formData.get("account_size"));
@@ -487,21 +544,59 @@ export async function submitOfferChangesAction(
     const sourceUrl = str(formData.get("source_url"), 500);
     if (sourceUrl) payload.source_url = safeUrl(sourceUrl) ?? sourceUrl;
 
-    await createChangeRequest({
+    if (action === "create") {
+      await queryDb(
+        `insert into public.account_offers
+           (programme_id, account_size, account_currency, fee_amount,
+            fee_currency, fee_includes_gst, active, source_url)
+         values ($1, $2::float8, 'INR', $3::float8, 'INR', $4, $5, $6)`,
+        [
+          programmeId,
+          payload.account_size,
+          payload.fee_amount,
+          payload.fee_includes_gst ?? false,
+          payload.active ?? true,
+          payload.source_url,
+        ]
+      );
+    } else {
+      const keys = Object.keys(payload).filter((k) => k !== "programme_id");
+      if (keys.length > 0) {
+        const sets = keys.map((k, i) => `o.${k} = $${i + 1}`).join(", ");
+        await queryDb(
+          `update public.account_offers o set ${sets}, updated_at = now()
+           from public.programmes p
+           where o.programme_id = p.id
+             and o.id = $${keys.length + 1}
+             and p.company_id = $${keys.length + 2}`,
+          [
+            ...keys.map((k) => payload[k]),
+            offerId,
+            session.companyId,
+          ]
+        );
+      }
+    }
+
+    await auditLog(
       session,
-      entityType: "account_offer",
-      entityId: offerId || null,
-      action,
-      payload,
-    });
-    return successful("Pricing change submitted for review.");
+      `offer_${action}`,
+      "account_offer",
+      offerId ?? null,
+      previous,
+      payload
+    );
+    revalidatePath("/propfirm/pricing");
+    return successful("Pricing updated and published.");
   } catch (err) {
     return {
       status: "error",
-      message: err instanceof Error ? err.message : "Could not submit pricing.",
+      message: err instanceof Error ? err.message : "Could not save pricing.",
     };
   }
 }
+
+// ---------- Challenge phases (directly updates challenge_phases) ----------
 
 export async function submitPhaseChangesAction(
   _prev: ManagementActionState,
@@ -512,8 +607,12 @@ export async function submitPhaseChangesAction(
     const phaseId = str(formData.get("phase_id"), 50);
     const programmeId = str(formData.get("programme_id"), 50);
     if (!programmeId) throw new Error("Select a programme.");
-    await assertOwnedEntity("programme", programmeId, session.companyId);
-    await assertOwnedEntity("challenge_phase", phaseId, session.companyId);
+    const owned = await queryDb<{ id: string }>(
+      `select id from public.programmes where id = $1 and company_id = $2`,
+      [programmeId, session.companyId]
+    );
+    if (owned.length === 0) throw new Error("Programme not found for your firm.");
+
     const action =
       formData.get("delete") === "true"
         ? "delete"
@@ -529,16 +628,34 @@ export async function submitPhaseChangesAction(
          where ph.id = $1 and p.company_id = $2`,
         [phaseId, session.companyId]
       );
-      await createChangeRequest({
+      await queryDb(
+        `delete from public.challenge_phases ph
+         using public.programmes p
+         where ph.id = $1 and ph.programme_id = p.id and p.company_id = $2`,
+        [phaseId, session.companyId]
+      );
+      await auditLog(
         session,
-        entityType: "challenge_phase",
-        entityId: phaseId,
-        action: "delete",
-        payload: {},
-        previousValue: previous[0] ?? null,
-      });
-      return successful("Phase removal submitted for review.");
+        "phase_delete",
+        "challenge_phase",
+        phaseId,
+        previous[0] ?? null,
+        {}
+      );
+      revalidatePath("/propfirm/programmes");
+      return successful("Phase removed.");
     }
+
+    const previous = phaseId
+      ? (
+          await queryDb<Record<string, unknown>>(
+            `select ph.* from public.challenge_phases ph
+             join public.programmes p on p.id = ph.programme_id
+             where ph.id = $1 and p.company_id = $2`,
+            [phaseId, session.companyId]
+          )
+        )[0] ?? null
+      : null;
 
     const payload: Record<string, unknown> = { programme_id: programmeId };
     const phaseNumber = int(formData.get("phase_number"));
@@ -574,21 +691,65 @@ export async function submitPhaseChangesAction(
       if (val !== null) payload[field] = val;
     }
 
-    await createChangeRequest({
+    if (action === "create") {
+      await queryDb(
+        `insert into public.challenge_phases
+           (programme_id, phase_number, phase_name, profit_target,
+            profit_target_type, max_daily_drawdown, max_total_drawdown,
+            drawdown_type, min_trading_days, max_trading_days, time_limit_days,
+            consistency_rule, notes)
+         values ($1, $2, $3, $4::float8, $5, $6::float8, $7::float8, $8, $9,
+                 $10, $11, $12, $13)`,
+        [
+          programmeId,
+          payload.phase_number,
+          payload.phase_name,
+          payload.profit_target,
+          payload.profit_target_type,
+          payload.max_daily_drawdown,
+          payload.max_total_drawdown,
+          payload.drawdown_type,
+          payload.min_trading_days,
+          payload.max_trading_days,
+          payload.time_limit_days,
+          payload.consistency_rule,
+          payload.notes,
+        ]
+      );
+    } else {
+      const keys = Object.keys(payload).filter((k) => k !== "programme_id");
+      if (keys.length > 0) {
+        const sets = keys.map((k, i) => `ph.${k} = $${i + 1}`).join(", ");
+        await queryDb(
+          `update public.challenge_phases ph set ${sets}
+           from public.programmes p
+           where ph.programme_id = p.id
+             and ph.id = $${keys.length + 1}
+             and p.company_id = $${keys.length + 2}`,
+          [...keys.map((k) => payload[k]), phaseId, session.companyId]
+        );
+      }
+    }
+
+    await auditLog(
       session,
-      entityType: "challenge_phase",
-      entityId: phaseId || null,
-      action,
-      payload,
-    });
-    return successful("Challenge phase submitted for review.");
+      `phase_${action}`,
+      "challenge_phase",
+      phaseId ?? null,
+      previous,
+      payload
+    );
+    revalidatePath("/propfirm/programmes");
+    return successful("Challenge phase saved.");
   } catch (err) {
     return {
       status: "error",
-      message: err instanceof Error ? err.message : "Could not submit phase.",
+      message: err instanceof Error ? err.message : "Could not save phase.",
     };
   }
 }
+
+// ---------- Trading rules (directly updates programme_rules) ----------
 
 export async function submitRulesChangesAction(
   _prev: ManagementActionState,
@@ -599,8 +760,11 @@ export async function submitRulesChangesAction(
     const rulesId = str(formData.get("rules_id"), 50);
     const programmeId = str(formData.get("programme_id"), 50);
     if (!programmeId) throw new Error("Select a programme.");
-    await assertOwnedEntity("programme", programmeId, session.companyId);
-    await assertOwnedEntity("programme_rules", rulesId, session.companyId);
+    const owned = await queryDb<{ id: string }>(
+      `select id from public.programmes where id = $1 and company_id = $2`,
+      [programmeId, session.companyId]
+    );
+    if (owned.length === 0) throw new Error("Programme not found for your firm.");
 
     const payload: Record<string, unknown> = { programme_id: programmeId };
     for (const field of [
@@ -656,21 +820,63 @@ export async function submitRulesChangesAction(
       };
     }
 
-    await createChangeRequest({
+    const previous = rulesId
+      ? (
+          await queryDb<Record<string, unknown>>(
+            `select * from public.programme_rules where id = $1 and programme_id = $2`,
+            [rulesId, programmeId]
+          )
+        )[0] ?? null
+      : null;
+
+    if (rulesId) {
+      const keys = Object.keys(payload).filter((k) => k !== "programme_id");
+      if (keys.length > 0) {
+        const sets = keys.map((k, i) => `${k} = $${i + 1}`).join(", ");
+        await queryDb(
+          `update public.programme_rules set ${sets}, last_verified_at = now()
+           where id = $${keys.length + 1} and programme_id = $${keys.length + 2}`,
+          [...keys.map((k) => payload[k]), rulesId, programmeId]
+        );
+      }
+    } else {
+      await queryDb(
+        `insert into public.programme_rules
+           (programme_id, ${Object.keys(payload)
+             .filter((k) => k !== "programme_id")
+             .join(", ")})
+         values ($1, ${Object.keys(payload)
+           .filter((k, i) => k !== "programme_id")
+           .map((_, i) => `$${i + 2}`)
+           .join(", ")})`,
+        [
+          programmeId,
+          ...Object.keys(payload)
+            .filter((k) => k !== "programme_id")
+            .map((k) => payload[k]),
+        ]
+      );
+    }
+
+    await auditLog(
       session,
-      entityType: "programme_rules",
-      entityId: rulesId || null,
-      action: rulesId ? "update" : "create",
-      payload,
-    });
-    return successful("Trading rules submitted for review.");
+      rulesId ? "rules_update" : "rules_create",
+      "programme_rules",
+      rulesId ?? null,
+      previous,
+      payload
+    );
+    revalidatePath("/propfirm/rules");
+    return successful("Trading rules saved and published.");
   } catch (err) {
     return {
       status: "error",
-      message: err instanceof Error ? err.message : "Could not submit rules.",
+      message: err instanceof Error ? err.message : "Could not save rules.",
     };
   }
 }
+
+// ---------- Statistics (directly updates company_metrics with Firm-reported attribution) ----------
 
 export async function submitMetricChangesAction(
   _prev: ManagementActionState,
@@ -684,45 +890,64 @@ export async function submitMetricChangesAction(
       throw new Error("Select a statistic and enter its value.");
     }
     const metricId = str(formData.get("metric_id"), 50);
-    await assertOwnedEntity("company_metric", metricId, session.companyId);
 
     const previous = metricId
-      ? await queryDb<{ metric_value: string }>(
-          `select metric_value from public.company_metrics
-           where id = $1 and company_id = $2`,
-          [metricId, session.companyId]
-        )
-      : [];
+      ? (
+          await queryDb<{ metric_value: string }>(
+            `select metric_value from public.company_metrics
+             where id = $1 and company_id = $2`,
+            [metricId, session.companyId]
+          )
+        )[0]
+      : null;
 
-    const payload = {
-      metric_name: metricName,
-      metric_value: metricValue,
-      metric_unit: str(formData.get("metric_unit"), 60),
-      attribution: "Firm-reported",
-      source_url: safeUrl(str(formData.get("source_url"), 500)),
-    };
+    await queryDb(
+      `insert into public.company_metrics
+         (company_id, metric_name, metric_value, metric_unit, attribution,
+          source_url, last_verified_at)
+       values ($1, $2, $3, $4, 'Firm-reported', $5, now())
+       on conflict (company_id, metric_name, attribution) do update set
+         metric_value = excluded.metric_value,
+         metric_unit = excluded.metric_unit,
+         source_url = excluded.source_url,
+         last_verified_at = now()`,
+      [
+        session.companyId,
+        metricName,
+        metricValue,
+        str(formData.get("metric_unit"), 60),
+        safeUrl(str(formData.get("source_url"), 500)),
+      ]
+    );
 
-    await createChangeRequest({
+    await auditLog(
       session,
-      entityType: "company_metric",
-      entityId: metricId || null,
-      action: metricId ? "update" : "create",
-      payload,
-      previousValue: previous[0]
-        ? { previous_value: previous[0].metric_value }
-        : null,
-      note: str(formData.get("submitted_note"), 500),
-    });
+      "metric_update",
+      "company_metric",
+      metricId ?? null,
+      previous ? { previous_value: previous.metric_value } : null,
+      {
+        metric_name: metricName,
+        metric_value: metricValue,
+        metric_unit: str(formData.get("metric_unit"), 60),
+        attribution: "Firm-reported",
+        source_url: safeUrl(str(formData.get("source_url"), 500)),
+      }
+    );
+    revalidatePath("/propfirm/statistics");
+    revalidatePath(`/firms/${session.slug}`);
     return successful(
-      "Statistic submitted as Firm-reported, awaiting IndianProps review."
+      "Statistic saved. It appears on your public profile as Firm-reported."
     );
   } catch (err) {
     return {
       status: "error",
-      message: err instanceof Error ? err.message : "Could not submit statistic.",
+      message: err instanceof Error ? err.message : "Could not save statistic.",
     };
   }
 }
+
+// ---------- Payout reports (directly inserts firm_payout_reports) ----------
 
 export async function submitPayoutReportAction(
   _prev: ManagementActionState,
@@ -741,7 +966,8 @@ export async function submitPayoutReportAction(
     const status = str(formData.get("status"), 50) ?? "Processed";
     const referenceId = str(formData.get("reference_id"), 100);
     const notes = str(formData.get("notes"), 1000);
-    const publicApproval = str(formData.get("public_approval"), 30) ?? "Not requested";
+    const publicApproval =
+      str(formData.get("public_approval"), 30) ?? "Not requested";
     const consentConfirmed = bool(formData.get("consent_confirmed")) ?? false;
 
     if (!traderDisplayName) {
@@ -796,25 +1022,30 @@ export async function submitPayoutReportAction(
       ]
     );
 
-    await queryDb(
-      `insert into public.firm_audit_logs
-         (company_id, actor_type, actor_label, action, entity_type, entity_id,
-          status)
-       values ($1, 'firm_admin', $2, 'payout_report_submitted', 'payout_report',
-               null, 'Recorded')`,
-      [session.companyId, session.username]
+    await auditLog(
+      session,
+      "payout_report_create",
+      "payout_report",
+      null,
+      null,
+      {
+        trader_display_name: traderDisplayName,
+        account_size: accountSize,
+        programme_label: programmeLabel,
+        payout_amount: payoutAmount,
+        payout_date: payoutDate,
+        public_approval: publicApproval,
+      }
     );
-
     revalidatePath("/propfirm/payouts");
-    revalidatePath("/admin");
-
+    revalidatePath(`/firms/${session.slug}`);
     return successful(
-      "Payout report submitted. It will be reviewed before any public display."
+      "Payout report saved. It will appear on your public profile once public approval is set."
     );
   } catch (err) {
     return {
       status: "error",
-      message: err instanceof Error ? err.message : "Could not submit payout report.",
+      message: err instanceof Error ? err.message : "Could not save payout report.",
     };
   }
 }
@@ -832,70 +1063,70 @@ export async function profileChangesAction(formData: FormData): Promise<void> {
   try {
     await submitProfileChangesAction({ status: "idle", message: null }, formData);
   } catch (err) {
-    redirect(feedbackUrl("/propfirm/profile", "error", err instanceof Error ? err.message : "Could not submit profile changes."));
+    redirect(feedbackUrl("/propfirm/profile", "error", err instanceof Error ? err.message : "Could not update profile."));
   }
-  redirect(feedbackUrl("/propfirm/profile", "success", "Profile changes submitted for IndianProps review."));
+  redirect(feedbackUrl("/propfirm/profile", "success", "Profile updated and published to your public page."));
 }
 
 export async function contactChangesAction(formData: FormData): Promise<void> {
   try {
     await submitContactChangesAction({ status: "idle", message: null }, formData);
   } catch (err) {
-    redirect(feedbackUrl("/propfirm/profile", "error", err instanceof Error ? err.message : "Could not submit contact changes."));
+    redirect(feedbackUrl("/propfirm/profile", "error", err instanceof Error ? err.message : "Could not save contact."));
   }
-  redirect(feedbackUrl("/propfirm/profile", "success", "Contact changes submitted for review."));
+  redirect(feedbackUrl("/propfirm/profile", "success", "Contact saved."));
 }
 
 export async function programmeChangesAction(formData: FormData): Promise<void> {
   try {
     await submitProgrammeChangesAction({ status: "idle", message: null }, formData);
   } catch (err) {
-    redirect(feedbackUrl("/propfirm/programmes", "error", err instanceof Error ? err.message : "Could not submit programme changes."));
+    redirect(feedbackUrl("/propfirm/programmes", "error", err instanceof Error ? err.message : "Could not save programme."));
   }
-  redirect(feedbackUrl("/propfirm/programmes", "success", "Programme change submitted for review."));
+  redirect(feedbackUrl("/propfirm/programmes", "success", "Programme saved and published."));
 }
 
 export async function offerChangesAction(formData: FormData): Promise<void> {
   try {
     await submitOfferChangesAction({ status: "idle", message: null }, formData);
   } catch (err) {
-    redirect(feedbackUrl("/propfirm/pricing", "error", err instanceof Error ? err.message : "Could not submit pricing changes."));
+    redirect(feedbackUrl("/propfirm/pricing", "error", err instanceof Error ? err.message : "Could not save pricing."));
   }
-  redirect(feedbackUrl("/propfirm/pricing", "success", "Pricing change submitted for IndianProps review."));
+  redirect(feedbackUrl("/propfirm/pricing", "success", "Pricing updated and published."));
 }
 
 export async function phaseChangesAction(formData: FormData): Promise<void> {
   try {
     await submitPhaseChangesAction({ status: "idle", message: null }, formData);
   } catch (err) {
-    redirect(feedbackUrl("/propfirm/programmes", "error", err instanceof Error ? err.message : "Could not submit phase changes."));
+    redirect(feedbackUrl("/propfirm/programmes", "error", err instanceof Error ? err.message : "Could not save phase."));
   }
-  redirect(feedbackUrl("/propfirm/programmes", "success", "Challenge phase submitted for review."));
+  redirect(feedbackUrl("/propfirm/programmes", "success", "Challenge phase saved."));
 }
 
 export async function rulesChangesAction(formData: FormData): Promise<void> {
   try {
     await submitRulesChangesAction({ status: "idle", message: null }, formData);
   } catch (err) {
-    redirect(feedbackUrl("/propfirm/rules", "error", err instanceof Error ? err.message : "Could not submit trading rules."));
+    redirect(feedbackUrl("/propfirm/rules", "error", err instanceof Error ? err.message : "Could not save rules."));
   }
-  redirect(feedbackUrl("/propfirm/rules", "success", "Trading rules submitted for review."));
+  redirect(feedbackUrl("/propfirm/rules", "success", "Trading rules saved and published."));
 }
 
 export async function metricChangesAction(formData: FormData): Promise<void> {
   try {
     await submitMetricChangesAction({ status: "idle", message: null }, formData);
   } catch (err) {
-    redirect(feedbackUrl("/propfirm/statistics", "error", err instanceof Error ? err.message : "Could not submit statistic."));
+    redirect(feedbackUrl("/propfirm/statistics", "error", err instanceof Error ? err.message : "Could not save statistic."));
   }
-  redirect(feedbackUrl("/propfirm/statistics", "success", "Statistic submitted as Firm-reported, awaiting review."));
+  redirect(feedbackUrl("/propfirm/statistics", "success", "Statistic saved as Firm-reported."));
 }
 
 export async function payoutReportAction(formData: FormData): Promise<void> {
   try {
     await submitPayoutReportAction({ status: "idle", message: null }, formData);
   } catch (err) {
-    redirect(feedbackUrl("/propfirm/payouts", "error", err instanceof Error ? err.message : "Could not submit payout report."));
+    redirect(feedbackUrl("/propfirm/payouts", "error", err instanceof Error ? err.message : "Could not save payout report."));
   }
-  redirect(feedbackUrl("/propfirm/payouts", "success", "Payout report submitted for review."));
+  redirect(feedbackUrl("/propfirm/payouts", "success", "Payout report saved."));
 }

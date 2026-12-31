@@ -20,6 +20,7 @@ import { RatingStars } from "@/components/reviews/rating-stars";
 import { ReviewCard } from "@/components/reviews/review-card";
 import type { ReviewCardData } from "@/components/reviews/review-card";
 import { ReviewSubmissionSection } from "@/components/reviews/review-submission-section";
+import { ReviewSortSelect } from "@/components/reviews/review-sort-select";
 import {
   displayOrNotDisclosed,
   formatAccountSize,
@@ -735,23 +736,9 @@ async function FirmProfileContent({
                 } submitted by the community.
               </p>
             </div>
-            <div className="flex items-end gap-2">
-              <span className="text-sm text-slate-500 self-center">Sort by:</span>
-              <select
-                defaultValue={sortBy}
-                onChange={(e) => {
-                  const url = new URL(window.location.href);
-                  url.searchParams.set("sort", e.target.value);
-                  window.location.href = url.toString();
-                }}
-                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:ring-2 focus:ring-brand-green/50 focus:border-brand-green"
-              >
-                <option value="newest">Newest</option>
-                <option value="highest">Highest Rated</option>
-                <option value="lowest">Lowest Rated</option>
-                <option value="helpful">Most Helpful</option>
-              </select>
-            </div>
+            <Suspense fallback={<div className="text-xs text-slate-500">Sort by: Newest</div>}>
+              <ReviewSortSelect defaultValue={sortBy} />
+            </Suspense>
           </div>
 
           <div className="grid gap-6 lg:grid-cols-4">
@@ -846,7 +833,7 @@ async function FirmProfileContent({
 
         {/* Submit Review Form */}
         <section className="mt-12">
-          <ReviewSubmissionSection companyId={company.id} />
+          <ReviewSubmissionSection companyId={company.id} slug={slug} />
         </section>
 
         {/* Company Metrics & Sources */}

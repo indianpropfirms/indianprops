@@ -7,10 +7,12 @@ import { ReviewForm } from "@/components/reviews/review-form";
 
 type ReviewSubmissionSectionProps = {
   companyId: string;
+  slug: string;
 };
 
 export function ReviewSubmissionSection({
   companyId,
+  slug,
 }: ReviewSubmissionSectionProps) {
   const { user, signInWithGoogle } = useAuth();
 
@@ -26,7 +28,7 @@ export function ReviewSubmissionSection({
       </div>
       <div className="p-6">
         {user ? (
-          <ReviewForm firmId={companyId} />
+          <ReviewForm companyId={companyId} userId={user.id} />
         ) : (
           <div className="text-center py-8">
             <p className="text-sm text-slate-600 mb-4">
@@ -34,7 +36,7 @@ export function ReviewSubmissionSection({
             </p>
             <button
               type="button"
-              onClick={() => void signInWithGoogle("/firms/" + companyId)}
+              onClick={() => void signInWithGoogle("/firms/" + slug)}
               className="inline-flex items-center gap-2 rounded-lg bg-brand-green px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#166534]"
             >
               Sign in with Google

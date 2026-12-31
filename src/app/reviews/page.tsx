@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
-import { createServerAuth } from "@aws-amplifygen3/auth-js/server";
-import { getUserProfileByGoogleSub } from "@/lib/reviews-queries";
+import { connection } from "next/server";
+import { getReviewsSession } from "@/lib/reviews-auth";
+import { queryDb } from "@/lib/db";
 import { getReviewsByUser, getPayoutProofsByUser } from "@/lib/reviews-queries";
+import { PayoutProofSubmission } from "@/components/reviews/payout-proof-submission";
 import { ReviewCard } from "@/components/reviews/review-card";
 import type { ReviewCardData } from "@/components/reviews/review-card";
 import { ReviewSignInButton } from "@/components/reviews/sign-in-button";
@@ -16,48 +16,8 @@ export const metadata: Metadata = {
 
 export const instant = false;
 
-async function getReviewsSession(): Promise<{
-  authorized: true;
-  user: { id: string; email: string; name?: string | null };
-} | {
-  authorized: false;
-  reason: "unauthenticated" | "not_configured";
-  user: null;
-}> {
-  const backendUrl = process.env.AMPLIFY_BACKEND_URL;
-  const publishableKey = process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY;
-
-  if (!backendUrl || !publishableKey) {
-    return { authorized: false, reason: "not_configured", user: null };
-  }
-
-  const cookieStore = await cookies();
-  const auth = createServerAuth({
-    baseUrl: `${backendUrl}/auth`,
-    publishableKey,
-    cookies: cookieStore,
-  });
-
-  const { data } = await auth.getUser();
-  const user = data?.user;
-  if (!user) {
-    return { authorized: false, reason: "unauthenticated", user: null };
-  }
-
-  return {
-    authorized: true,
-    user: {
-      id: user.id,
-      email: user.email ?? "",
-      name: user.name,
-    },
-  };
-}
-
 export default async function ReviewsPage() {
-  // Force dynamic rendering so auth is checked per-request
-  await cookies();
-
+  await connection();
   const session = await getReviewsSession();
 
   if (!session.authorized) {
@@ -81,14 +41,12 @@ export default async function ReviewsPage() {
     );
   }
 
-  const profile = await getUserProfileByGoogleSub(session.user.id);
-  if (!profile) {
-    redirect("/");
-  }
-
-  const [myReviews, myPayoutProofs] = await Promise.all([
-    getReviewsByUser(profile.id),
-    getPayoutProofsByUser(profile.id),
+  const [myReviews, myPayoutProofs, firms] = await Promise.all([
+    getReviewsByUser(session.profileId),
+    getPayoutProofsByUser(session.profileId),
+    queryDb<{ id: string; name: string }>(
+      `select id, name from public.companies order by name asc`
+    ),
   ]);
 
   return (
@@ -114,7 +72,7 @@ export default async function ReviewsPage() {
                   Your Reviews ({myReviews.length})
                 </h2>
                 <p className="mt-1 text-xs text-slate-500">
-                  You can edit or delete your own reviews at any time.
+                  You can reply to reviews and report content once signed in.
                 </p>
               </div>
               <div className="p-0">
@@ -130,9 +88,8 @@ export default async function ReviewsPage() {
                       <ReviewCard
                         key={review.id}
                         review={review as ReviewCardData}
-                        userId={profile.id}
+                        userId={session.profileId}
                         firmUserId={null}
-                        isOwner={true}
                       />
                     ))}
                   </div>
@@ -203,7 +160,7 @@ export default async function ReviewsPage() {
                             <span>Payout Date:</span>
                             <span>{p.payout_date}</span>
                           </div>
-                          {p.processing_days && (
+                          {p.processing_days !== null && (
                             <div className="flex justify-between">
                               <span>Processing Days:</span>
                               <span>{p.processing_days}</span>
@@ -215,9 +172,14 @@ export default async function ReviewsPage() {
                               <span className="truncate max-w-[200px]">{p.notes}</span>
                             </div>
                           )}
+                          {p.review_reason && (
+                            <p className="pt-1 text-[11px] text-slate-500">
+                              Moderator note: {p.review_reason}
+                            </p>
+                          )}
                         </div>
                         <p className="mt-2 text-[10px] text-slate-400">
-                          Submitted:{new Date(p.submitted_at).toLocaleDateString("en-IN")}
+                          Submitted: {p.submitted_at.slice(0, 10)}
                         </p>
                       </div>
                     ))}
@@ -246,6 +208,8 @@ export default async function ReviewsPage() {
                 </li>
               </ul>
             </div>
+
+            <PayoutProofSubmission signedIn={true} companies={firms} />
           </div>
         </div>
       </div>

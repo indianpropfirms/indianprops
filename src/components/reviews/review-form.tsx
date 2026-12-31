@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { useActionState } from "react";
-import { submitReviewAction, type ReviewActionState } from "@/app/reviews/actions";
+import { submitReviewAction } from "@/app/reviews/actions";
+import type { ReviewActionState } from "@/lib/review-action-types";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Star } from "lucide-react";
@@ -48,13 +49,11 @@ const EXPERIENCE_QUESTIONS = [
 
 export function ReviewForm({
   companyId,
-  userId,
   existingRating,
   existingReview,
   existingCategories,
 }: {
   companyId: string;
-  userId: string;
   existingRating?: number;
   existingReview?: string;
   existingCategories?: Record<string, number>;
@@ -73,7 +72,6 @@ export function ReviewForm({
 
   return (
     <form action={formAction} className="space-y-5">
-      <input type="hidden" name="user_id" value={userId} />
       <input type="hidden" name="company_id" value={companyId} />
 
       <div className="space-y-2">
@@ -166,12 +164,6 @@ export function ReviewForm({
                   </label>
                 ))}
               </div>
-              <input
-                type="hidden"
-                name={q.key}
-                value={val}
-                readOnly
-              />
             </div>
           );
         })}

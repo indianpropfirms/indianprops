@@ -15,11 +15,17 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getFirmBySlug } from "@/lib/firms-queries";
 import { queryDb } from "@/lib/db";
-import { getReviewStats, getReviewsForFirm } from "@/lib/reviews-queries";
+import {
+  getPayoutProofsForCompanyPublic,
+  getReviewStats,
+  getReviewsForFirm,
+} from "@/lib/reviews-queries";
+import { getFirmReviewerSession, getReviewsSession } from "@/lib/reviews-auth";
 import { RatingStars } from "@/components/reviews/rating-stars";
 import { ReviewCard } from "@/components/reviews/review-card";
 import type { ReviewCardData } from "@/components/reviews/review-card";
 import { ReviewSubmissionSection } from "@/components/reviews/review-submission-section";
+import { PayoutProofSubmission } from "@/components/reviews/payout-proof-submission";
 import { ReviewSortSelect } from "@/components/reviews/review-sort-select";
 import {
   displayOrNotDisclosed,
@@ -76,7 +82,12 @@ async function FirmProfileContent({
   }
 
   const { company, programmes, contacts, sources, metrics, coupons } = data;
-  const [profileDetails, payoutReports, reviewStats, allReviews] =
+  const [viewerSession, firmReviewer] = await Promise.all([
+    getReviewsSession(),
+    getFirmReviewerSession(),
+  ]);
+
+  const [profileDetails, payoutReports, userPayoutReports, reviewStats, allReviews] =
     await Promise.all([
       queryDb<{
         short_description: string | null;
@@ -119,8 +130,13 @@ async function FirmProfileContent({
          limit 20`,
         [company.id]
       ),
+      getPayoutProofsForCompanyPublic(company.id),
       getReviewStats(company.id),
-      getReviewsForFirm(company.id, sortBy),
+      getReviewsForFirm(
+        company.id,
+        sortBy,
+        viewerSession.authorized ? viewerSession.profileId : null
+      ),
     ]);
   const details = profileDetails[0] ?? null;
 
@@ -327,7 +343,7 @@ async function FirmProfileContent({
               </div>
               <div>
                 <dt className="text-xs text-slate-500">
-                  Independently Documented Operating Since
+                  Documented Operating Since
                 </dt>
                 <dd className="mt-0.5 font-medium text-slate-900">
                   {formatDateValue(company.operating_since)}
@@ -361,7 +377,7 @@ async function FirmProfileContent({
               </h2>
               {coupons.length === 0 ? (
                 <p className="mt-3 text-sm text-slate-500">
-                  No verified active coupons currently listed.
+                  No active coupons currently listed.
                 </p>
               ) : (
                 <div className="mt-3 space-y-3">
@@ -723,6 +739,67 @@ async function FirmProfileContent({
           </Card>
         )}
 
+        {/* User-Submitted Payout Reports */}
+        {userPayoutReports.length > 0 && (
+          <Card className="mt-8 border-slate-200 bg-white p-6 sm:p-8">
+            <h2 className="text-lg font-semibold text-slate-900 mb-4">
+              Trader-Submitted Payout Reports
+            </h2>
+            <p className="mt-1 mb-4 text-xs text-slate-500">
+              Community-submitted payout reports with personal and payment details
+              withheld. Screenshots remain private and are not publicly served.
+            </p>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-100">
+                    <th className="pb-3 px-4 text-xs font-medium text-slate-500">Trader</th>
+                    <th className="pb-3 px-4 text-xs font-medium text-slate-500">Account Size</th>
+                    <th className="pb-3 px-4 text-xs font-medium text-slate-500">Payout</th>
+                    <th className="pb-3 px-4 text-xs font-medium text-slate-500">Date</th>
+                    <th className="pb-3 px-4 text-xs font-medium text-slate-500">Details</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {userPayoutReports.map((p) => (
+                    <tr key={p.id}>
+                      <td className="py-3 px-4 font-medium text-slate-900">
+                        {p.display_name}
+                      </td>
+                      <td className="py-3 px-4 text-slate-700">
+                        {formatINR(p.account_size)}
+                      </td>
+                      <td className="py-3 px-4 font-medium text-slate-900">
+                        {formatINR(p.payout_amount)}
+                      </td>
+                      <td className="py-3 px-4 text-slate-500 text-xs">
+                        {p.payout_date}
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex flex-wrap gap-1.5">
+                          <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-700">
+                            User Submitted
+                          </span>
+                          {p.has_screenshot ? (
+                            <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-700">
+                              Screenshot Submitted
+                            </span>
+                          ) : null}
+                          {p.admin_verified ? (
+                            <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-800">
+                              Admin Verified
+                            </span>
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        )}
+
         {/* Reviews & Ratings */}
         <section className="mt-8">
           <div className="flex items-start justify-between gap-4 mb-6">
@@ -748,17 +825,7 @@ async function FirmProfileContent({
                 <div className="text-center">
                   <div className="flex items-center justify-center gap-2 mb-2">
                     <RatingStars
-                      rating={
-                        reviewStats.average_rating ??
-                        Math.round(
-                          (reviewStats.rating_distribution["1"] +
-                            reviewStats.rating_distribution["2"] * 2 +
-                            reviewStats.rating_distribution["3"] * 3 +
-                            reviewStats.rating_distribution["4"] * 4 +
-                            reviewStats.rating_distribution["5"] * 5) /
-                            Math.max(reviewStats.total_reviews, 1)
-                        )
-                      }
+                      rating={Math.round(reviewStats.average_rating ?? 0)}
                       size={32}
                     />
                   </div>
@@ -822,8 +889,8 @@ async function FirmProfileContent({
                   <ReviewCard
                     key={review.id}
                     review={review as ReviewCardData}
-                    userId={null}
-                    firmUserId={null}
+                    userId={viewerSession.authorized ? viewerSession.profileId : null}
+                    firmUserId={firmReviewer?.firmUserId ?? null}
                   />
                 ))
               )}
@@ -834,6 +901,20 @@ async function FirmProfileContent({
         {/* Submit Review Form */}
         <section className="mt-12">
           <ReviewSubmissionSection companyId={company.id} slug={slug} />
+        </section>
+
+        {/* Trader Payout Proof Submission */}
+        <section className="mt-8">
+          <PayoutProofSubmission
+            signedIn={viewerSession.authorized}
+            callbackURL={`/firms/${slug}`}
+            companyId={company.id}
+            companyName={company.name}
+            programmes={programmes.map((p) => ({
+              id: p.id,
+              programme_name: p.programme_name,
+            }))}
+          />
         </section>
 
         {/* Company Metrics & Sources */}

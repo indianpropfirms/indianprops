@@ -82,7 +82,7 @@ export async function createFirmSession(input: {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
-    path: "/propfirm",
+    path: "/",
     expires: expiresAt,
   });
 }
@@ -158,7 +158,7 @@ export async function destroyFirmSession(): Promise<void> {
   }
   cookieStore.delete({
     name: FIRM_SESSION_COOKIE,
-    path: "/propfirm",
+    path: "/",
   });
 }
 

@@ -28,7 +28,7 @@ export function ReviewSubmissionSection({
       </div>
       <div className="p-6">
         {user ? (
-          <ReviewForm companyId={companyId} userId={user.id} />
+          <ReviewForm companyId={companyId} />
         ) : (
           <div className="text-center py-8">
             <p className="text-sm text-slate-600 mb-4">

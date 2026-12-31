@@ -2,7 +2,6 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { getAdminSession } from "@/lib/admin-auth";
 import { Card } from "@/components/ui/card";
-import { AuthProvider } from "@/components/auth-provider";
 import { ReviewSignInButton } from "@/components/reviews/sign-in-button";
 
 export default async function AdminLayout({
@@ -24,9 +23,7 @@ export default async function AdminLayout({
             <p className="text-sm text-slate-600 mb-6">
               Sign in with an authorized administrator account to continue.
             </p>
-            <AuthProvider>
-              <ReviewSignInButton callbackURL="/admin/reviews" />
-            </AuthProvider>
+            <ReviewSignInButton callbackURL="/admin/reviews" />
           </Card>
         </div>
       </div>

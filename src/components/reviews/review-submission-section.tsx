@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { useAuth } from "@/components/auth-provider";
 import { Card } from "@/components/ui/card";
 import { ReviewForm } from "@/components/reviews/review-form";
+import { useClientAuth } from "@/components/reviews/use-client-auth";
 
 type ReviewSubmissionSectionProps = {
   companyId: string;
@@ -14,7 +14,8 @@ export function ReviewSubmissionSection({
   companyId,
   slug,
 }: ReviewSubmissionSectionProps) {
-  const { user, signInWithGoogle } = useAuth();
+  const { user, signInWithGoogle } = useClientAuth();
+  const [signInError, setSignInError] = React.useState<string | null>(null);
 
   return (
     <Card>
@@ -36,11 +37,18 @@ export function ReviewSubmissionSection({
             </p>
             <button
               type="button"
-              onClick={() => void signInWithGoogle("/firms/" + slug)}
+              onClick={() =>
+                void signInWithGoogle(`/firms/${slug}`).catch(() =>
+                  setSignInError("Could not start sign-in. Please try again.")
+                )
+              }
               className="inline-flex items-center gap-2 rounded-lg bg-brand-green px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#166534]"
             >
               Sign in with Google
             </button>
+            {signInError ? (
+              <p className="mt-3 text-xs text-rose-700">{signInError}</p>
+            ) : null}
           </div>
         )}
       </div>

@@ -43,6 +43,12 @@ export default async function AdminLayout({
           </span>
           <nav className="ml-auto flex items-center gap-4 text-sm">
             <Link
+              href="/admin"
+              className="font-medium text-slate-700 hover:text-brand-green"
+            >
+              Admin Console
+            </Link>
+            <Link
               href="/admin/reviews"
               className="font-medium text-slate-700 hover:text-brand-green"
             >

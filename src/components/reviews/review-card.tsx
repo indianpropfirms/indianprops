@@ -75,6 +75,7 @@ export type ReviewCardData = {
     avatar_initials: string;
   } | null;
   category_ratings?: CategoryRating[];
+  images?: { id: string }[];
   has_purchased_challenge?: string | null;
   has_passed_challenge?: string | null;
   has_received_payout?: string | null;
@@ -219,6 +220,20 @@ export function ReviewCard({
         <p className="text-sm text-slate-700 leading-relaxed mb-3 whitespace-pre-wrap">
           {review.written_review}
         </p>
+
+        {review.images && review.images.length > 0 ? (
+          <div className="mb-3 flex flex-wrap gap-2">
+            {review.images.map((image) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={image.id}
+                src={`/api/evidence/${image.id}`}
+                alt="Image attached to review"
+                className="h-24 w-24 rounded-lg border border-slate-200 object-cover bg-slate-100"
+              />
+            ))}
+          </div>
+        ) : null}
 
         {review.category_ratings && review.category_ratings.length > 0 ? (
           <div className="mb-3 flex flex-wrap gap-2">

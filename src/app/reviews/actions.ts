@@ -129,7 +129,11 @@ export async function submitReviewAction(
     }
 
     await revalidateFirm(companyId);
-    return { status: "success", message: "Review submitted successfully." };
+    return {
+      status: "success",
+      message: "Review submitted successfully.",
+      reviewId,
+    };
   } catch (err) {
     return {
       status: "error",

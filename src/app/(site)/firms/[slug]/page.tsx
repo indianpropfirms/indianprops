@@ -674,7 +674,7 @@ async function FirmProfileContent({
             </h2>
             <p className="mt-1 mb-4 text-xs text-slate-500">
               Trader names are shown as display names or initials for privacy.
-              Payout reports are firm-submitted and not independently verified.
+              Payout figures are firm-reported.
             </p>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">

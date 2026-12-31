@@ -6,9 +6,10 @@ import { getPrivateEvidence } from "@/lib/private-storage";
 import { isUuid } from "@/lib/portal-validation";
 
 /**
- * Private evidence retrieval. Requires either super-admin moderation access or
- * the trader who submitted the evidence. Never exposes raw storage paths or
- * public URLs; images are streamed from private object storage.
+ * Serves private object storage through access-controlled routes.
+ * Payout evidence is visible only to its submitter and platform moderators.
+ * Images attached to published reviews are served only while the review is active.
+ * Raw storage paths are never returned to clients.
  */
 export async function GET(
   _req: Request,
@@ -19,15 +20,6 @@ export async function GET(
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
 
-  const [admin, session] = await Promise.all([
-    getAdminSession(),
-    getReviewsSession(),
-  ]);
-
-  if (!admin.authorized && !session.authorized) {
-    return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  }
-
   const payoutRows = await queryDb<{ storage_reference: string }>(
     `select e.storage_reference
      from public.payout_proof_evidence e
@@ -36,33 +28,51 @@ export async function GET(
     [id]
   );
 
-  let storageReference = payoutRows[0]?.storage_reference;
-  let allowed = admin.authorized;
+  let storageReference: string | undefined = payoutRows[0]?.storage_reference;
+  let isPublicReviewImage = false;
+  let allowed = false;
 
-  if (payoutRows.length > 0) {
-    if (!allowed && session.authorized) {
-      const owner = await queryDb<{ id: string }>(
-        `select id from public.payout_proof_reports
-         where id = (select payout_report_id from public.payout_proof_evidence where id = $1)
-           and user_id = $2`,
-        [id, session.profileId]
-      );
-      allowed = owner.length > 0;
-    }
-  } else {
-    const reviewRows = await queryDb<{ storage_reference: string }>(
-      `select storage_reference from public.review_images where id = $1`,
+  if (payoutRows.length === 0) {
+    const reviewRows = await queryDb<{
+      storage_reference: string;
+      review_status: string;
+      owner_id: string;
+    }>(
+      `select i.storage_reference, r.status as review_status, r.user_id as owner_id
+       from public.review_images i
+       join public.firm_reviews r on r.id = i.review_id
+       where i.id = $1`,
       [id]
     );
     storageReference = reviewRows[0]?.storage_reference;
-    if (!allowed && session.authorized && storageReference) {
-      const owner = await queryDb<{ id: string }>(
-        `select id from public.review_images
-         where id = $1
-           and review_id = (select id from public.firm_reviews where id = review_images.review_id and user_id = $2)`,
-        [id, session.profileId]
-      );
-      allowed = owner.length > 0;
+    isPublicReviewImage = reviewRows[0]?.review_status === "active";
+    allowed = isPublicReviewImage;
+  }
+
+  if (!allowed) {
+    const [admin, session] = await Promise.all([
+      getAdminSession(),
+      getReviewsSession(),
+    ]);
+    allowed = admin.authorized;
+    if (!allowed && session.authorized) {
+      if (payoutRows.length > 0) {
+        const owner = await queryDb<{ id: string }>(
+          `select id from public.payout_proof_reports
+           where id = (select payout_report_id from public.payout_proof_evidence where id = $1)
+             and user_id = $2`,
+          [id, session.profileId]
+        );
+        allowed = owner.length > 0;
+      } else if (storageReference) {
+        const owner = await queryDb<{ id: string }>(
+          `select id from public.review_images
+           where id = $1
+             and review_id = (select id from public.firm_reviews where id = review_images.review_id and user_id = $2)`,
+          [id, session.profileId]
+        );
+        allowed = owner.length > 0;
+      }
     }
   }
 
@@ -80,7 +90,9 @@ export async function GET(
     headers: {
       "Content-Type": object.contentType,
       "Content-Length": String(object.buffer.length),
-      "Cache-Control": "private, no-store",
+      "Cache-Control": isPublicReviewImage
+        ? "public, max-age=300"
+        : "private, no-store",
       "Content-Disposition": "inline",
       "X-Content-Type-Options": "nosniff",
     },

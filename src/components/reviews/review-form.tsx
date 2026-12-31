@@ -58,8 +58,47 @@ export function ReviewForm({
   existingReview?: string;
   existingCategories?: Record<string, number>;
 }) {
+  const [uploadNote, setUploadNote] = React.useState<string | null>(null);
+
   const [state, formAction, isPending] = useActionState(
-    submitReviewAction,
+    async (
+      prev: ReviewActionState,
+      formData: FormData
+    ): Promise<ReviewActionState> => {
+      const result = await submitReviewAction(prev, formData);
+      const image = formData.get("review_image");
+      if (
+        result.status === "success" &&
+        result.reviewId &&
+        image instanceof File &&
+        image.size > 0
+      ) {
+        if (image.size >= 500000) {
+          setUploadNote("Image size must be less than 500 KB.");
+        } else {
+          const uploadData = new FormData();
+          uploadData.set("review_id", result.reviewId);
+          uploadData.set("file", image);
+          try {
+            const res = await fetch("/api/upload", {
+              method: "POST",
+              body: uploadData,
+            });
+            const data = (await res.json().catch(() => ({}))) as {
+              error?: string;
+            };
+            setUploadNote(
+              res.ok
+                ? null
+                : (data.error ?? "Image could not be uploaded.")
+            );
+          } catch {
+            setUploadNote("Image could not be uploaded.");
+          }
+        }
+      }
+      return result;
+    },
     initialState
   );
 
@@ -168,6 +207,33 @@ export function ReviewForm({
           );
         })}
       </div>
+
+      <div className="space-y-2">
+        <label className="text-sm font-medium text-slate-700">
+          Add an Image (Optional, &lt; 500 KB, JPG / PNG / WebP)
+        </label>
+        <input
+          type="file"
+          name="review_image"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={(e) => {
+            const selected = e.target.files?.[0] ?? null;
+            if (selected && selected.size >= 500000) {
+              setUploadNote("Image size must be less than 500 KB.");
+              e.target.value = "";
+            } else {
+              setUploadNote(null);
+            }
+          }}
+          className="w-full text-xs text-slate-600 file:mr-2 file:rounded-md file:border file:border-slate-200 file:bg-white file:px-2 file:py-1 file:text-xs"
+        />
+      </div>
+
+      {uploadNote && (
+        <div className="rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-xs text-red-900">
+          {uploadNote}
+        </div>
+      )}
 
       {state.status === "error" && (
         <div className="rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-xs text-red-900">

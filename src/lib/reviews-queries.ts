@@ -29,6 +29,7 @@ export type FirmReview = {
   } | null;
   category_ratings?: ReviewCategoryRating[];
   replies?: ReviewReply[];
+  images?: { id: string }[];
   helpful_count?: number;
   user_has_voted_helpful?: boolean;
   company_name?: string;
@@ -264,9 +265,10 @@ export async function getReviewsForFirm(
   // Enrich with category ratings and replies; never expose private profile fields.
   const enriched = await Promise.all(
     reviews.map(async (r) => {
-      const [cats, replies] = await Promise.all([
+      const [cats, replies, images] = await Promise.all([
         getCategoryRatingsForReview(r.id),
         getRepliesForReview(r.id),
+        getImagesForReview(r.id),
       ]);
       return {
         id: r.id,
@@ -282,6 +284,7 @@ export async function getReviewsForFirm(
         updated_at: r.updated_at,
         category_ratings: cats,
         replies,
+        images,
         helpful_count: Number(r.helpful_count_str),
         user_has_voted_helpful: Boolean(r.user_has_voted),
         user: {
@@ -304,6 +307,18 @@ async function getCategoryRatingsForReview(reviewId: string): Promise<ReviewCate
      from public.review_category_ratings
      where review_id = $1
      order by category asc`,
+    [reviewId]
+  );
+}
+
+/**
+ * Get privacy-safe review image references (storage paths are never exposed).
+ */
+async function getImagesForReview(reviewId: string): Promise<{ id: string }[]> {
+  return queryDb<{ id: string }>(
+    `select id from public.review_images
+     where review_id = $1
+     order by uploaded_at asc`,
     [reviewId]
   );
 }

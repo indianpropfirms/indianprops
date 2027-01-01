@@ -141,7 +141,20 @@ export default async function AdminPayoutProofsPage({
                       Trader note: {p.notes}
                     </p>
                   ) : null}
-                  {p.review_reason ? (
+                  {p.moderator_request_note ? (
+                    <p className="text-slate-500">
+                      Request sent to trader: {p.moderator_request_note}
+                    </p>
+                  ) : null}
+                  {p.trader_response_note ? (
+                    <p className="rounded-lg bg-emerald-50 p-2 text-emerald-900">
+                      Trader response: {p.trader_response_note}
+                      {p.trader_responded_at
+                        ? ` (${p.trader_responded_at.slice(0, 16).replace("T", " ")})`
+                        : ""}
+                    </p>
+                  ) : null}
+                  {p.review_reason && !p.moderator_request_note ? (
                     <p className="text-slate-500">
                       Previous decision note: {p.review_reason}
                     </p>

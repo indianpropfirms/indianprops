@@ -203,6 +203,58 @@ export async function editReviewAction(
   }
 }
 
+// ============================================================================
+// Trader response to moderator requests on their payout proof reports
+// ============================================================================
+
+export async function respondToPayoutRequestAction(
+  _prev: ReviewActionState,
+  formData: FormData
+): Promise<ReviewActionState> {
+  try {
+    const userId = await requireTraderProfileId();
+    const payoutId = str(formData.get("payout_id"), 100);
+    const responseNote = str(formData.get("response_note"), 2000);
+
+    if (!isUuid(payoutId) || !responseNote || responseNote.length < 5) {
+      return {
+        status: "error",
+        message: "Write at least 5 characters in your response.",
+      };
+    }
+
+    const ownership = await queryDb<{ company_id: string }>(
+      `select company_id from public.payout_proof_reports
+       where id = $1 and user_id = $2 and status = 'needs_more_information'`,
+      [payoutId, userId]
+    );
+    if (ownership.length === 0) {
+      return {
+        status: "error",
+        message: "Report not found or not awaiting your response.",
+      };
+    }
+
+    await queryDb(
+      `update public.payout_proof_reports
+       set trader_response_note = $1, trader_responded_at = now(),
+           status = 'pending_review'
+       where id = $2`,
+      [responseNote, payoutId]
+    );
+
+    await revalidateFirm(ownership[0].company_id);
+    revalidatePath("/reviews");
+    revalidatePath("/admin/payout-proofs");
+    return { status: "success", message: "Response sent for review." };
+  } catch (err) {
+    return {
+      status: "error",
+      message: err instanceof Error ? err.message : "Could not send response.",
+    };
+  }
+}
+
 export async function deleteReviewAction(
   _prev: ReviewActionState,
   formData: FormData
@@ -225,10 +277,11 @@ export async function deleteReviewAction(
     }
 
     await queryDb(
-      `update public.firm_reviews set status = 'hidden_by_admin' where id = $1`,
+      `update public.firm_reviews set status = 'deleted_by_user', updated_at = now() where id = $1`,
       [reviewId]
     );
     await revalidateFirm(ownership[0].company_id);
+    revalidatePath("/reviews");
     return { status: "success", message: "Review deleted." };
   } catch (err) {
     return {
@@ -682,7 +735,8 @@ export async function requestMoreInfoPayoutProofAction(
   const rows = await queryDb<{ company_id: string }>(
     `update public.payout_proof_reports
      set status = 'needs_more_information', public_approval = 'rejected',
-         reviewed_at = now(), reviewed_by = $1, review_reason = $2
+         reviewed_at = now(), reviewed_by = $1, review_reason = $2,
+         moderator_request_note = $2, trader_response_note = null, trader_responded_at = null
      where id = $3
      returning company_id`,
     [admin.user.email, reviewReason, payoutId]

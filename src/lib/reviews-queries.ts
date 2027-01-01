@@ -7,6 +7,7 @@ export type UserProfile = {
   email: string;
   display_name: string;
   avatar_initials: string;
+  public_username: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -26,6 +27,7 @@ export type FirmReview = {
   user?: {
     display_name: string;
     avatar_initials: string;
+    public_username?: string | null;
   } | null;
   category_ratings?: ReviewCategoryRating[];
   replies?: ReviewReply[];
@@ -57,6 +59,7 @@ export type ReviewReply = {
   user?: {
     display_name: string;
     avatar_initials: string;
+    public_username?: string | null;
   } | null;
   firm_name: string | null;
 };
@@ -79,6 +82,9 @@ export type PayoutProofReport = {
   reviewed_at: string | null;
   reviewed_by: string | null;
   review_reason: string | null;
+  moderator_request_note?: string | null;
+  trader_response_note?: string | null;
+  trader_responded_at?: string | null;
   user?: UserProfile;
   programme_name?: string;
   company_name?: string;
@@ -104,7 +110,7 @@ export async function getOrCreateUserProfile(input: {
 }): Promise<UserProfile> {
   const existing = await queryDb<UserProfile>(
     `select id, google_sub, email, display_name, avatar_initials,
-            created_at::text, updated_at::text
+            public_username, created_at::text, updated_at::text
      from public.review_user_profiles
      where google_sub = $1
      limit 1`,
@@ -129,7 +135,7 @@ export async function getOrCreateUserProfile(input: {
        (google_sub, email, display_name, avatar_initials)
      values ($1, $2, $3, $4)
      returning id, google_sub, email, display_name, avatar_initials,
-              created_at::text, updated_at::text`,
+              public_username, created_at::text, updated_at::text`,
     [input.googleSub, input.email, displayName, initials]
   );
 
@@ -144,7 +150,7 @@ export async function getUserProfileByGoogleSub(
 ): Promise<UserProfile | null> {
   const rows = await queryDb<UserProfile>(
     `select id, google_sub, email, display_name, avatar_initials,
-            created_at::text, updated_at::text
+            public_username, created_at::text, updated_at::text
      from public.review_user_profiles
      where google_sub = $1
      limit 1`,
@@ -159,7 +165,7 @@ export async function getUserProfileByGoogleSub(
 export async function getUserProfileById(userId: string): Promise<UserProfile | null> {
   const rows = await queryDb<UserProfile>(
     `select id, google_sub, email, display_name, avatar_initials,
-            created_at::text, updated_at::text
+            public_username, created_at::text, updated_at::text
      from public.review_user_profiles
      where id = $1
      limit 1`,
@@ -169,16 +175,21 @@ export async function getUserProfileById(userId: string): Promise<UserProfile | 
 }
 
 /**
- * Get user profile by display name.
+ * Get a trader's public profile by their URL-safe username (slug) with a
+ * display-name fallback for older links.
  */
-export async function getUserProfileByDisplayName(displayName: string): Promise<UserProfile | null> {
+export async function getUserProfileByUsername(
+  username: string
+): Promise<UserProfile | null> {
+  const slug = username.toLowerCase().replace(/\s+/g, "-");
   const rows = await queryDb<UserProfile>(
     `select id, google_sub, email, display_name, avatar_initials,
-            created_at::text, updated_at::text
+            public_username, created_at::text, updated_at::text
      from public.review_user_profiles
-     where display_name = $1
+     where public_username = $1
+        or (public_username is null and display_name = $2)
      limit 1`,
-    [displayName]
+    [slug, username]
   );
   return rows[0] ?? null;
 }
@@ -238,6 +249,7 @@ export async function getReviewsForFirm(
     helpful_count_str: string;
     display_name: string;
     avatar_initials: string;
+    public_username: string | null;
     user_has_voted: boolean;
   }>(
     `select
@@ -290,6 +302,7 @@ export async function getReviewsForFirm(
         user: {
           display_name: r.display_name,
           avatar_initials: r.avatar_initials,
+          public_username: r.public_username,
         },
       };
     })
@@ -340,11 +353,12 @@ async function getRepliesForReview(reviewId: string): Promise<ReviewReply[]> {
     firm_name: string | null;
     display_name: string | null;
     avatar_initials: string | null;
+    public_username: string | null;
   }>(
     `select
        rr.id, rr.review_id, rr.user_id, rr.firm_user_id, rr.reply_type,
        rr.reply_text, rr.status, rr.created_at::text, rr.updated_at::text,
-       c.name as firm_name, u.display_name, u.avatar_initials
+       c.name as firm_name, u.display_name, u.avatar_initials, u.public_username
      from public.review_replies rr
      left join public.review_user_profiles u on u.id = rr.user_id
      left join public.prop_firm_users pf on pf.id = rr.firm_user_id
@@ -368,6 +382,7 @@ async function getRepliesForReview(reviewId: string): Promise<ReviewReply[]> {
       ? {
           display_name: r.display_name ?? "Trader",
           avatar_initials: r.avatar_initials ?? "TR",
+          public_username: r.public_username ?? null,
         }
       : undefined,
     firm_name: r.firm_name,
@@ -431,18 +446,30 @@ export async function getReviewStats(companyId: string): Promise<ReviewStats> {
 }
 
 /**
- * Get reviews submitted by a specific user.
+ * Get reviews submitted by a specific user (their own dashboard view).
+ * Includes the author's own profile info and real category ratings.
  */
 export async function getReviewsByUser(userId: string): Promise<FirmReview[]> {
-  const reviews = await queryDb<FirmReview & { company_name: string; company_slug: string } & { helpful_count_str: string }>(
+  const reviews = await queryDb<
+    FirmReview & {
+      company_name: string;
+      company_slug: string;
+      helpful_count_str: string;
+      display_name: string;
+      avatar_initials: string;
+      public_username: string | null;
+    }
+  >(
     `select
        r.id, r.company_id, r.user_id, r.overall_rating, r.written_review,
        r.has_purchased_challenge, r.has_passed_challenge, r.has_received_payout,
        r.status, r.created_at::text, r.updated_at::text,
        c.name as company_name, c.slug as company_slug,
+       u.display_name, u.avatar_initials, u.public_username,
        coalesce(hv.helpful_count, 0) as helpful_count_str
      from public.firm_reviews r
      join public.companies c on c.id = r.company_id
+     join public.review_user_profiles u on u.id = r.user_id
      left join (
        select review_id, count(*)::int as helpful_count
        from public.review_helpful_votes
@@ -453,25 +480,65 @@ export async function getReviewsByUser(userId: string): Promise<FirmReview[]> {
     [userId]
   );
 
-  return reviews.map((r) => ({
-    id: r.id,
-    company_id: r.company_id,
-    user_id: r.user_id,
-    overall_rating: r.overall_rating,
-    written_review: r.written_review,
-    has_purchased_challenge: r.has_purchased_challenge,
-    has_passed_challenge: r.has_passed_challenge,
-    has_received_payout: r.has_received_payout,
-    status: r.status,
-    created_at: r.created_at,
-    updated_at: r.updated_at,
-    category_ratings: [],
-    replies: [],
-    helpful_count: Number(r.helpful_count_str),
-    user: undefined,
-    company_name: r.company_name,
-    company_slug: r.company_slug,
-  }));
+  return Promise.all(
+    reviews.map(async (r) => ({
+      id: r.id,
+      company_id: r.company_id,
+      user_id: r.user_id,
+      overall_rating: r.overall_rating,
+      written_review: r.written_review,
+      has_purchased_challenge: r.has_purchased_challenge,
+      has_passed_challenge: r.has_passed_challenge,
+      has_received_payout: r.has_received_payout,
+      status: r.status,
+      created_at: r.created_at,
+      updated_at: r.updated_at,
+      category_ratings: await getCategoryRatingsForReview(r.id),
+      images: await getImagesForReview(r.id),
+      replies: [],
+      helpful_count: Number(r.helpful_count_str),
+      user: {
+        display_name: r.display_name,
+        avatar_initials: r.avatar_initials,
+        public_username: r.public_username,
+      },
+      company_name: r.company_name,
+      company_slug: r.company_slug,
+    }))
+  );
+}
+
+/**
+ * Get replies posted by a specific user (their own dashboard view).
+ */
+export async function getRepliesByUser(userId: string): Promise<
+  {
+    id: string;
+    reply_text: string;
+    status: string;
+    created_at: string;
+    review_id: string;
+    company_name: string;
+    company_slug: string;
+    review_snippet: string;
+    review_rating: number;
+  }[]
+> {
+  return queryDb(
+    `select
+       rr.id, rr.reply_text, rr.status, rr.created_at::text,
+       r.id as review_id,
+       c.name as company_name, c.slug as company_slug,
+       left(r.written_review, 160) as review_snippet,
+       r.overall_rating as review_rating
+     from public.review_replies rr
+     join public.firm_reviews r on r.id = rr.review_id
+     join public.companies c on c.id = r.company_id
+     where rr.user_id = $1 and rr.status = 'active'
+     order by rr.created_at desc
+     limit 100`,
+    [userId]
+  );
 }
 
 /**
@@ -504,13 +571,23 @@ export async function getHelpfulVoteStatus(
  * Get payout proof reports submitted by a user.
  */
 export async function getPayoutProofsByUser(userId: string): Promise<PayoutProofReport[]> {
-  const reports = await queryDb<PayoutProofReport & { company_name: string; programme_name: string | null }>(
+  const reports = await queryDb<
+    PayoutProofReport & {
+      company_name: string;
+      programme_name: string | null;
+      moderator_request_note: string | null;
+      trader_response_note: string | null;
+      trader_responded_at: string | null;
+    }
+  >(
     `select
        p.id, p.company_id, p.programme_id, p.user_id, p.account_size::float8,
        p.payout_amount::float8, p.payout_date::text, p.processing_days,
        p.payment_method, p.notes, p.status, p.public_approval,
        p.consent_confirmed, p.submitted_at::text, p.reviewed_at::text,
        p.reviewed_by, p.review_reason,
+       p.moderator_request_note, p.trader_response_note,
+       p.trader_responded_at::text,
        c.name as company_name, pr.programme_name
      from public.payout_proof_reports p
      join public.companies c on c.id = p.company_id
@@ -674,6 +751,9 @@ export async function getAdminPayoutProofs(status?: string): Promise<{
   reviewed_at: string | null;
   reviewed_by: string | null;
   review_reason: string | null;
+  moderator_request_note: string | null;
+  trader_response_note: string | null;
+  trader_responded_at: string | null;
 }[]> {
   const where = status && status !== "all" ? `where p.status = $1` : "";
   return queryDb(
@@ -683,7 +763,8 @@ export async function getAdminPayoutProofs(status?: string): Promise<{
        p.payout_amount::float8 as payout_amount,
        p.payout_date::text, p.processing_days, p.payment_method, p.notes,
        p.status, p.public_approval, p.consent_confirmed,
-       p.submitted_at::text, p.reviewed_at::text, p.reviewed_by, p.review_reason
+       p.submitted_at::text, p.reviewed_at::text, p.reviewed_by, p.review_reason,
+       p.moderator_request_note, p.trader_response_note, p.trader_responded_at::text
      from public.payout_proof_reports p
      join public.companies c on c.id = p.company_id
      join public.review_user_profiles u on u.id = p.user_id

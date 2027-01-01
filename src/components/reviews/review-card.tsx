@@ -56,6 +56,7 @@ export type ReviewReplyData = {
   user?: {
     display_name: string;
     avatar_initials: string;
+    public_username?: string | null;
   } | null;
   firm_name?: string | null;
 };
@@ -73,6 +74,7 @@ export type ReviewCardData = {
   user?: {
     display_name: string;
     avatar_initials: string;
+    public_username?: string | null;
   } | null;
   category_ratings?: CategoryRating[];
   images?: { id: string }[];
@@ -113,8 +115,7 @@ export function ReviewCard({
   const replies = (review.replies ?? []).filter(
     (r) => r.status === "active"
   );
-  const traderNameSlug =
-    review.user?.display_name?.toLowerCase().replace(/\s+/g, "-") ?? "trader";
+  const traderNameSlug = review.user?.public_username ?? "trader";
 
   const handleVote = async () => {
     if (!userId) return;

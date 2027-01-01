@@ -10,7 +10,7 @@ import { RatingStars } from "@/components/reviews/rating-stars";
 import {
   getPublicPayoutProofsByUser,
   getReviewsByUser,
-  getUserProfileByDisplayName,
+  getUserProfileByUsername,
 } from "@/lib/reviews-queries";
 
 export async function generateMetadata({
@@ -29,7 +29,7 @@ async function TraderProfileContent({
   await connection();
   const { username } = await params;
 
-  const profile = await getUserProfileByDisplayName(username);
+  const profile = await getUserProfileByUsername(username);
   if (!profile) {
     notFound();
   }
@@ -43,10 +43,10 @@ async function TraderProfileContent({
     <div className="bg-slate-50 py-8 sm:py-12 min-h-screen">
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
         <Link
-          href="/reviews"
+          href="/firms"
           className="inline-flex items-center text-sm font-medium text-slate-600 hover:text-slate-900 mb-5"
         >
-          ← Your Reviews
+          ← Explore Trading Firms
         </Link>
 
         {/* Header */}

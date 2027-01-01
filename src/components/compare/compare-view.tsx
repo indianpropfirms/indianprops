@@ -612,20 +612,39 @@ export function CompareView({ dataset }: { dataset: CompareDataset }) {
                         <StackedCells
                           row={row}
                           render={(m) => (
-                            <span
-                              title={m.couponNote ?? undefined}
-                              className={
-                                m.coupon === NO_OFFER
-                                  ? "text-slate-300"
-                                  : ["Expired", "Unverified", "Disabled"].includes(
-                                        m.coupon
-                                      )
-                                    ? "font-medium text-amber-700"
-                                    : "font-semibold text-brand-green"
-                              }
-                            >
-                              {m.coupon}
-                            </span>
+                            <div>
+                              <span
+                                title={m.couponNote ?? undefined}
+                                className={
+                                  m.coupon === NO_OFFER
+                                    ? "text-slate-300"
+                                    : ["Expired", "Unverified", "Disabled"].includes(
+                                          m.coupon
+                                        )
+                                      ? "font-medium text-amber-700"
+                                      : "font-semibold text-brand-green"
+                                }
+                              >
+                                {m.coupon}
+                              </span>
+                              {m.couponCode && m.couponVisitUrl ? (
+                                <div className="mt-1">
+                                  <a
+                                    href={m.couponVisitUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={() => {
+                                      void navigator.clipboard
+                                        ?.writeText(m.couponCode ?? "")
+                                        .catch(() => {});
+                                    }}
+                                    className="text-[11px] font-medium text-slate-600 underline underline-offset-2 hover:text-brand-green"
+                                  >
+                                    visit
+                                  </a>
+                                </div>
+                              ) : null}
+                            </div>
                           )}
                         />
                       </td>

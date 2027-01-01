@@ -281,14 +281,14 @@ export function resolveOffer(
       (c) => c.programme_id === programme.id && c.is_valid_active
     ) ??
     companyCoupons.find((c) => c.programme_id === null && c.is_valid_active);
-  let coupon = NO_OFFER;
+    let coupon = NO_OFFER;
   let couponNote: string | null = null;
+  let couponCode: string | null = null;
+  let couponVisitUrl: string | null = null;
   if (activeCoupon) {
-    coupon = `${activeCoupon.coupon_code} · ${formatCouponValue(
-      activeCoupon.discount_type,
-      activeCoupon.discount_value,
-      activeCoupon.description
-    )}`;
+    coupon = `${activeCoupon.coupon_code} - ${formatCouponValue(activeCoupon.discount_type, activeCoupon.discount_value, activeCoupon.description)}`;
+    couponCode = activeCoupon.coupon_code;
+    couponVisitUrl = activeCoupon.official_source_url || company.official_website;
     couponNote =
       activeCoupon.description || activeCoupon.expiry_date
         ? [
@@ -298,7 +298,7 @@ export function resolveOffer(
               : null,
           ]
             .filter(Boolean)
-            .join(" — ")
+            .join(" | ")
         : null;
   } else if (companyCoupons.length > 0) {
     const latest = companyCoupons[0];
@@ -325,6 +325,8 @@ export function resolveOffer(
     feeRefund,
     coupon,
     couponNote,
+    couponCode,
+    couponVisitUrl,
     sortFee: offer.fee_amount,
     sortProfitShare: maxShare ?? minShare ?? null,
     sortDailyDrawdown:

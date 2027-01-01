@@ -107,6 +107,8 @@ export type ResolvedOffer = {
   feeRefund: string;
   coupon: string;
   couponNote: string | null;
+  couponCode: string | null;
+  couponVisitUrl: string | null;
   // Numeric keys for sorting (null when undisclosed)
   sortFee: number | null;
   sortProfitShare: number | null;

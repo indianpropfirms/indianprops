@@ -395,49 +395,33 @@ export function buildComparisonRows(
       }
     }
 
-    if (programmeMatches.length <= 1) {
-      const matches = programmeMatches.map((pm) => pm.offer);
-      rows.push({
-        rowKey: company.id,
-        companyId: company.id,
-        slug: company.slug,
-        name: company.name,
-        brandName: company.brand_name,
-        programmeLabel: programmeMatches[0]?.programme.programme_name ?? null,
-        logoUrl: company.logo_url,
-        officialWebsite: company.official_website,
+    const matches = programmeMatches.map((pm) => pm.offer);
+    const programmeLabel =
+      programmeMatches.length === 0
+        ? null
+        : programmeMatches.length === 1
+          ? programmeMatches[0].programme.programme_name
+          : programmeMatches.map((pm) => pm.programme.programme_name).join(" / ");
+
+    rows.push({
+      rowKey: company.id,
+      companyId: company.id,
+      slug: company.slug,
+      name: company.name,
+      brandName: company.brand_name,
+      programmeLabel,
+      logoUrl: company.logo_url,
+      officialWebsite: company.official_website,
+      matches,
+      sortFee: aggregateSort(matches, (m) => m.sortFee, "min"),
+      sortProfitShare: aggregateSort(matches, (m) => m.sortProfitShare, "max"),
+      sortDailyDrawdown: aggregateSort(matches, (m) => m.sortDailyDrawdown, "min"),
+      sortMaximumDrawdown: aggregateSort(
         matches,
-        sortFee: aggregateSort(matches, (m) => m.sortFee, "min"),
-        sortProfitShare: aggregateSort(matches, (m) => m.sortProfitShare, "max"),
-        sortDailyDrawdown: aggregateSort(matches, (m) => m.sortDailyDrawdown, "min"),
-        sortMaximumDrawdown: aggregateSort(
-          matches,
-          (m) => m.sortMaximumDrawdown,
-          "min"
-        ),
-      });
-    } else {
-      // Emit separate rows when a firm has multiple programmes in the same model
-      // (e.g., PropaTrade 2-Step FastTrack and 2-Step ProTrack).
-      for (const { programme, offer } of programmeMatches) {
-        const matches = [offer];
-        rows.push({
-          rowKey: `${company.id}:${programme.id}`,
-          companyId: company.id,
-          slug: company.slug,
-          name: company.name,
-          brandName: company.brand_name,
-          programmeLabel: programme.programme_name,
-          logoUrl: company.logo_url,
-          officialWebsite: company.official_website,
-          matches,
-          sortFee: offer.sortFee,
-          sortProfitShare: offer.sortProfitShare,
-          sortDailyDrawdown: offer.sortDailyDrawdown,
-          sortMaximumDrawdown: offer.sortMaximumDrawdown,
-        });
-      }
-    }
+        (m) => m.sortMaximumDrawdown,
+        "min"
+      ),
+    });
   }
 
   return rows;

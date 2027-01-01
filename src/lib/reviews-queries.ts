@@ -331,7 +331,7 @@ async function getImagesForReview(reviewId: string): Promise<{ id: string }[]> {
   return queryDb<{ id: string }>(
     `select id from public.review_images
      where review_id = $1
-     order by uploaded_at asc`,
+     order by created_at asc`,
     [reviewId]
   );
 }

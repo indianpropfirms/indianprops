@@ -284,7 +284,7 @@ export function resolveOffer(
     let coupon = NO_OFFER;
   let couponNote: string | null = null;
   let couponCode: string | null = null;
-  let couponVisitUrl: string | null = null;
+  let couponVisitUrl: string | null = company.official_website;
   if (activeCoupon) {
     coupon = `${activeCoupon.coupon_code} - ${formatCouponValue(activeCoupon.discount_type, activeCoupon.discount_value, activeCoupon.description)}`;
     couponCode = activeCoupon.coupon_code;

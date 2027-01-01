@@ -627,20 +627,23 @@ export function CompareView({ dataset }: { dataset: CompareDataset }) {
                               >
                                 {m.coupon}
                               </span>
-                              {m.couponCode && m.couponVisitUrl ? (
-                                <div className="mt-1">
+                              {m.couponVisitUrl ? (
+                                <div className="mt-1.5">
                                   <a
                                     href={m.couponVisitUrl}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     onClick={() => {
-                                      void navigator.clipboard
-                                        ?.writeText(m.couponCode ?? "")
-                                        .catch(() => {});
+                                      if (m.couponCode) {
+                                        void navigator.clipboard
+                                          ?.writeText(m.couponCode)
+                                          .catch(() => {});
+                                      }
                                     }}
-                                    className="text-[11px] font-medium text-slate-600 underline underline-offset-2 hover:text-brand-green"
+                                    className="inline-flex items-center rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:border-brand-green hover:text-brand-green"
+                                    aria-label={m.couponCode ? `Visit website and copy coupon code ${m.couponCode}` : `Visit ${row.name} website`}
                                   >
-                                    visit
+                                    Visit site
                                   </a>
                                 </div>
                               ) : null}

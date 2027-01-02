@@ -199,10 +199,20 @@ export function Hero({ landing }: { landing: LandingData }) {
 
             <Link
               href="/compare"
-              className="flex items-center justify-between gap-3 rounded-lg border border-brand-green/20 bg-brand-green/[0.07] px-3.5 py-2.5 text-xs text-slate-300 transition-colors hover:border-brand-green/40"
+              className="group flex items-center justify-between gap-4 rounded-xl border border-[#4ade80]/40 bg-brand-green px-4 py-4 text-left shadow-lg shadow-brand-green/20 transition-all hover:-translate-y-0.5 hover:bg-[#166534] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4ade80] sm:px-5"
             >
-              <span>Compare fees, rules & profit splits side by side</span>
-              <span className="font-semibold text-[#34d399]">Open compare</span>
+              <div className="min-w-0">
+                <p className="text-base font-bold text-white sm:text-lg">
+                  Compare all prop firms in one place
+                </p>
+                <p className="mt-1 text-xs font-medium text-emerald-100 sm:text-sm">
+                  See fees, rules, profit split & active coupons side by side.
+                </p>
+              </div>
+              <span className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-white px-3.5 py-2.5 text-sm font-bold text-brand-green transition-colors group-hover:bg-emerald-50">
+                Open Compare
+                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+              </span>
             </Link>
           </div>
 

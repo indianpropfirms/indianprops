@@ -9,6 +9,7 @@ import {
   getFirmsDirectory,
   type FirmDirectoryFilters,
 } from "@/lib/firms-queries";
+import { FirmsDirectorySkeleton } from "@/components/firms/firms-directory-skeleton";
 
 export const metadata: Metadata = {
   title: "Explore Trading Firms | IndianProps",
@@ -28,13 +29,7 @@ export default function FirmsDirectoryPage({
   searchParams: SearchParams;
 }) {
   return (
-    <Suspense
-      fallback={
-        <div className="bg-slate-50 py-14 text-center text-sm text-slate-500">
-          Loading trading firms directory...
-        </div>
-      }
-    >
+    <Suspense fallback={<FirmsDirectorySkeleton />}>
       <FirmsDirectoryContent searchParams={searchParams} />
     </Suspense>
   );

@@ -10,16 +10,11 @@ import { ReviewsPreview } from "@/components/sections/reviews-preview";
 import { About } from "@/components/sections/about";
 import { CallToAction } from "@/components/sections/cta";
 import { getLandingData } from "@/lib/landing-queries";
+import { HomePageSkeleton } from "@/components/sections/home-skeleton";
 
 export default function HomePage() {
   return (
-    <Suspense
-      fallback={
-        <div className="bg-navy py-24 text-center text-sm text-slate-400">
-          Loading IndianProps…
-        </div>
-      }
-    >
+    <Suspense fallback={<HomePageSkeleton />}>
       <LandingContent />
     </Suspense>
   );

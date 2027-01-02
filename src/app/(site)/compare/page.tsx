@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { CompareView } from "@/components/compare/compare-view";
+import { CompareSkeleton } from "@/components/compare/compare-skeleton";
 import { getCompareData } from "@/lib/compare-queries";
 
 export const metadata: Metadata = {
@@ -13,13 +14,7 @@ export const metadata: Metadata = {
 
 export default function ComparePage() {
   return (
-    <Suspense
-      fallback={
-        <div className="bg-slate-50 py-14 text-center text-sm text-slate-500">
-          Loading comparison data...
-        </div>
-      }
-    >
+    <Suspense fallback={<CompareSkeleton />}>
       <CompareContent />
     </Suspense>
   );

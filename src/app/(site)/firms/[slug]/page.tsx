@@ -14,6 +14,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getFirmBySlug } from "@/lib/firms-queries";
+import { FirmProfileSkeleton } from "@/components/firms/firm-profile-skeleton";
 import { queryDb } from "@/lib/db";
 import {
   getPayoutProofsForCompanyPublic,
@@ -56,13 +57,7 @@ export default function FirmProfilePage({
   searchParams,
 }: { params: Params; searchParams: Promise<{ sort?: string }> }) {
   return (
-    <Suspense
-      fallback={
-        <div className="bg-slate-50 py-14 text-center text-sm text-slate-500">
-          Loading firm profile...
-        </div>
-      }
-    >
+    <Suspense fallback={<FirmProfileSkeleton />}>
       <FirmProfileContent params={params} searchParams={searchParams} />
     </Suspense>
   );
